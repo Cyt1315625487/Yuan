@@ -699,7 +699,7 @@ nav#tabbar{
 <script>
 /* 抽抽乐 ChouChouLe — 核心逻辑
  * 抽取引擎参考 RandomFlows (GPL-3.0) Roller.kt 的加权抽取与不重复标记思路重写。
- * 数据全部保存在 localStorage，无网络请求。
+ * 结构化数据保存在 localStorage，配图保存在 IndexedDB；除打开页面本身外不产生网络请求。
  */
 (function () {
   "use strict";
@@ -709,6 +709,8 @@ nav#tabbar{
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  // 生成安全的 CSS url()：引号、反斜杠等先转成 CSS 十六进制转义，再配合 esc() 放进 style 属性
+  const cssUrl = (v) => `url("${String(v).replace(/["'\\<>\n\r\f]/g, (c) => "\\" + c.codePointAt(0).toString(16) + " ")}")`;
 
   const storage = {
     load() {
@@ -717,8 +719,13 @@ nav#tabbar{
         return raw ? JSON.parse(raw) : null;
       } catch (e) { return null; }
     },
-    save() {
-      try { localStorage.setItem("chouchoule_v1", JSON.stringify(state)); } catch (e) { /* 存储满时静默失败，UI 仍有内存态 */ }
+    save(silent) {
+      try { localStorage.setItem("chouchoule_v1", JSON.stringify(state)); return true; }
+      catch (e) {
+        // 存储空间不足等写入失败：必须告知用户，不能让界面假装“已保存”
+        if (!silent) toast("本机存储空间已满，刚才的修改刷新后可能丢失。建议删除部分配图，或先导出备份。", 5000);
+        return false;
+      }
     },
   };
 
@@ -771,6 +778,151 @@ nav#tabbar{
   let state = storage.load() || defaultState();
   if (!state.groups || !Array.isArray(state.groups)) state = defaultState();
 
+  /* ================= 配图存储 =================
+   * 配图体积大，存 IndexedDB（容量远大于 localStorage），内存缓存保证渲染时同步取用。
+   * image 字段的取值：""（无图）| "idb:<key>"（IndexedDB 引用）| dataURL | http(s) 链接
+   * IndexedDB 不可用时自动退回把 dataURL 内联进 localStorage。
+   */
+  const IDB_PREFIX = "idb:";
+  const imageCache = new Map();
+  const imageKey = (ref) => (typeof ref === "string" && ref.startsWith(IDB_PREFIX) ? ref.slice(IDB_PREFIX.length) : "");
+  const imgSrc = (ref) => (imageKey(ref) ? imageCache.get(imageKey(ref)) || "" : ref || "");
+  const isDataImage = (ref) => typeof ref === "string" && /^data:image\//.test(ref);
+  const imageStore = {
+    db: null,
+    open() {
+      if (!imageStore.db) {
+        imageStore.db = new Promise((resolve, reject) => {
+          if (!window.indexedDB) return reject(new Error("no indexeddb"));
+          const r = indexedDB.open("chouchoule-images", 1);
+          r.onupgradeneeded = () => r.result.createObjectStore("images");
+          r.onsuccess = () => resolve(r.result);
+          r.onerror = () => reject(r.error || new Error("open failed"));
+          r.onblocked = () => reject(new Error("blocked"));
+        });
+        imageStore.db.catch(() => { imageStore.db = null; });
+      }
+      return imageStore.db;
+    },
+    run(mode, action) {
+      return imageStore.open().then((db) => new Promise((resolve, reject) => {
+        const t = db.transaction("images", mode);
+        const req = action(t.objectStore("images"));
+        t.oncomplete = () => resolve(req ? req.result : undefined);
+        t.onerror = () => reject(t.error);
+        t.onabort = () => reject(t.error);
+      }));
+    },
+    async loadAll() {
+      const db = await imageStore.open();
+      const [keys, values] = await new Promise((resolve, reject) => {
+        const t = db.transaction("images", "readonly");
+        const k = t.objectStore("images").getAllKeys();
+        const v = t.objectStore("images").getAll();
+        t.oncomplete = () => resolve([k.result, v.result]);
+        t.onerror = () => reject(t.error);
+      });
+      keys.forEach((key, i) => imageCache.set(key, values[i]));
+    },
+    async put(dataURL) {
+      const key = uid();
+      try { await imageStore.run("readwrite", (s) => s.put(dataURL, key)); }
+      catch (e) { return dataURL; } // 写不进 IndexedDB：退回内联存储
+      imageCache.set(key, dataURL);
+      return IDB_PREFIX + key;
+    },
+    async remove(ref) {
+      const key = imageKey(ref);
+      if (!key) return;
+      imageCache.delete(key);
+      try { await imageStore.run("readwrite", (s) => s.delete(key)); } catch (e) {}
+    },
+    async prune(keep) {
+      try {
+        const keys = await imageStore.run("readonly", (s) => s.getAllKeys());
+        await Promise.all(keys.filter((k) => !keep.has(k)).map((k) => imageStore.run("readwrite", (s) => s.delete(k))));
+      } catch (e) {}
+    },
+  };
+  const storeImage = (ref) => (isDataImage(ref) ? imageStore.put(ref) : ref);
+  // 把内联的 dataURL 配图写入 IndexedDB（不可用时保持内联）
+  async function storeInlineImages(st) {
+    let changed = false;
+    const refs = [];
+    (st.groups || []).forEach((g) => (Array.isArray(g.items) ? g.items : []).forEach((it) => refs.push(it)));
+    (Array.isArray(st.history) ? st.history : []).forEach((h) => refs.push(h));
+    for (const ref of refs) {
+      if (ref && isDataImage(ref.image)) { ref.image = await imageStore.put(ref.image); changed = true; }
+    }
+    return changed;
+  }
+  // 删除不再被任何选项或历史记录引用的配图
+  function pruneImages() {
+    const used = new Set();
+    (state.groups || []).forEach((g) => (Array.isArray(g.items) ? g.items : []).forEach((it) => { if (imageKey(it.image)) used.add(imageKey(it.image)); }));
+    (state.history || []).forEach((h) => { if (imageKey(h.image)) used.add(imageKey(h.image)); });
+    return imageStore.prune(used);
+  }
+  // 启动迁移：旧版本把配图内联在 localStorage 里，首次运行新版本时搬到 IndexedDB
+  async function migrateImages() {
+    try { await imageStore.loadAll(); } catch (e) { return; }
+    const changed = await storeInlineImages(state);
+    await pruneImages();
+    if (changed) storage.save(true);
+  }
+
+  /* ================= 备份校验 =================
+   * 备份文件来自外部，导入时逐字段校验并重新生成 id；结构不合法则整体拒绝，不改动现有数据。
+   */
+  const LIMITS = { groups: 200, items: 1000, history: 500, text: 50, name: 40, image: 4 * 1024 * 1024, file: 60 * 1024 * 1024 };
+  const IMAGE_REF = /^(data:image\/(png|jpe?g|webp|gif);base64,|https?:\/\/)/i;
+  const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+  const str = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const safeImage = (v) => (typeof v === "string" && v.length <= LIMITS.image && IMAGE_REF.test(v) ? v : "");
+  const ENUM_RULES = {
+    theme: ["system", "light", "dark"], palette: Object.keys(PALETTES), accent: DEFAULT_COLORS,
+    bgPattern: PRESET_BACKGROUNDS.map((p) => p.id), mode: ["wheel", "flip"],
+  };
+  const BOOL_RULES = ["sound", "haptics", "noRepeat", "slowStop", "installDismissed"];
+  function sanitizeState(raw) {
+    if (!raw || typeof raw !== "object" || !Array.isArray(raw.groups) || raw.groups.length > LIMITS.groups) throw new Error("bad backup");
+    const idMap = new Map(); // 旧选项 id → 新 id，供历史记录关联配图
+    const groups = raw.groups.map((g) => {
+      if (!g || typeof g !== "object") return null;
+      const items = (Array.isArray(g.items) ? g.items : []).slice(0, LIMITS.items).map((it) => {
+        if (!it || typeof it !== "object") return null;
+        const text = str(it.text, LIMITS.text);
+        if (!text) return null;
+        const clean = { id: uid(), text, image: safeImage(it.image), weight: Math.min(10, Math.max(1, parseInt(it.weight, 10) || 1)), enabled: it.enabled !== false, picked: it.picked === true };
+        if (typeof it.id === "string") idMap.set(it.id, clean.id);
+        return clean;
+      }).filter(Boolean);
+      return { id: uid(), name: str(g.name, LIMITS.name) || "未命名分类", color: HEX_COLOR.test(g.color) ? g.color : DEFAULT_COLORS[0], items };
+    }).filter(Boolean);
+    if (!groups.length) throw new Error("bad backup");
+    const settings = defaultState().settings;
+    const s = raw.settings && typeof raw.settings === "object" ? raw.settings : {};
+    Object.keys(ENUM_RULES).forEach((k) => { if (ENUM_RULES[k].includes(s[k])) settings[k] = s[k]; });
+    BOOL_RULES.forEach((k) => { if (typeof s[k] === "boolean") settings[k] = s[k]; });
+    if (typeof s.bgColor === "string" && HEX_COLOR.test(s.bgColor)) settings.bgColor = s.bgColor;
+    const history = (Array.isArray(raw.history) ? raw.history : []).slice(0, LIMITS.history).map((h) => {
+      const text = h && typeof h === "object" ? str(h.text, LIMITS.text) : "";
+      if (!text) return null;
+      return { id: uid(), groupName: str(h.groupName, LIMITS.name), itemId: typeof h.itemId === "string" ? idMap.get(h.itemId) || "" : "", text, image: safeImage(h.image), ts: Number.isFinite(h.ts) ? h.ts : Date.now() };
+    }).filter(Boolean);
+    return { groups, history, settings };
+  }
+  // 导出用：把 IndexedDB 引用还原成可直接导入的 dataURL，备份文件保持自包含
+  function backupData() {
+    const resolve = (ref) => { const s = imgSrc(ref); return isDataImage(s) || /^https?:\/\//i.test(s) ? s : ""; };
+    return {
+      app: "chouchoule", version: 2,
+      groups: state.groups.map((g) => ({ ...g, items: (g.items || []).map((it) => ({ ...it, image: resolve(it.image) })) })),
+      history: (state.history || []).map((h) => ({ ...h, image: resolve(h.image) })),
+      settings: { ...state.settings },
+    };
+  }
+
   /* ================= 主题与皮肤 ================= */
   function applySkin() {
     const s = state.settings;
@@ -818,12 +970,12 @@ nav#tabbar{
   const winSound = () => { beep(523, 0.14); setTimeout(() => beep(659, 0.14), 130); setTimeout(() => beep(784, 0.24), 260); };
   const vibrate = (p) => { if (state.settings.haptics && navigator.vibrate) { try { navigator.vibrate(p); } catch (e) {} } };
 
-  function toast(msg) {
+  function toast(msg, ms) {
     const t = $("#toast");
     t.textContent = msg;
     t.classList.add("show");
     clearTimeout(t._timer);
-    t._timer = setTimeout(() => t.classList.remove("show"), 2200);
+    t._timer = setTimeout(() => t.classList.remove("show"), ms || 2200);
   }
 
   /* ================= 抽取引擎（参考 RandomFlows Roller.kt） ================= */
@@ -870,7 +1022,7 @@ nav#tabbar{
     grid.innerHTML = state.groups.map((g) => {
       const n = g.items.length;
       const imgCount = g.items.filter((i) => i.image).length;
-      return `<button class="group-card" style="--card-color:${esc(g.color)}" data-open="${g.id}">
+      return `<button class="group-card" style="--card-color:${esc(g.color)}" data-open="${esc(g.id)}">
         <span class="g-count">${n} 个选项</span>
         <span class="g-name">${esc(g.name)}</span>
         <span class="g-meta">${imgCount ? imgCount + " 个已配图 · " : ""}点按开始抽取</span>
@@ -910,9 +1062,11 @@ nav#tabbar{
     const canvas = $("#wheelCanvas");
     const dpr = window.devicePixelRatio || 1;
     const size = canvas.clientWidth || 320;
-    canvas.width = size * dpr; canvas.height = size * dpr;
+    // 画布尺寸只在变化时重设：重设会清空并重新分配缓冲区，旋转动画每帧都做会掉帧
+    const px = Math.round(size * dpr);
+    if (canvas.width !== px || canvas.height !== px) { canvas.width = px; canvas.height = px; }
     const ctx = canvas.getContext("2d");
-    ctx.scale(dpr, dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const cx = size / 2, cy = size / 2, R = size / 2 - 2;
     ctx.clearRect(0, 0, size, size);
 
@@ -1026,7 +1180,8 @@ nav#tabbar{
       const target = weightedPick(pool);
       $("#flipFrontText").textContent = target.text;
       const img = $("#flipFrontImg");
-      if (target.image) { img.src = target.image; img.classList.remove("hidden"); }
+      const src = imgSrc(target.image);
+      if (src) { img.src = src; img.classList.remove("hidden"); }
       else img.classList.add("hidden");
       card.classList.add("flipped");
       setTimeout(() => finishDraw(g, target), 550);
@@ -1037,7 +1192,8 @@ nav#tabbar{
   function finishDraw(g, item) {
     spinning = false;
     if (state.settings.noRepeat) item.picked = true;
-    state.history.unshift({ id: uid(), groupName: g.name, text: item.text, image: item.image || "", ts: Date.now() });
+    // 历史只记录选项 id，不复制配图（配图按 id 回查），避免 localStorage 被重复的图片数据撑满
+    state.history.unshift({ id: uid(), groupName: g.name, itemId: item.id, text: item.text, ts: Date.now() });
     if (state.history.length > 500) state.history.length = 500;
     storage.save();
     winSound(); vibrate([30, 40, 60]);
@@ -1050,7 +1206,8 @@ nav#tabbar{
     $("#resultGroup").textContent = g.name;
     $("#resultText").textContent = item.text;
     const img = $("#resultImg");
-    if (item.image) { img.src = item.image; img.classList.remove("hidden"); }
+    const src = imgSrc(item.image);
+    if (src) { img.src = src; img.classList.remove("hidden"); }
     else img.classList.add("hidden");
     $("#resultOverlay").classList.remove("hidden");
   }
@@ -1063,23 +1220,25 @@ nav#tabbar{
       wrap.innerHTML = `<div class="empty" style="padding:34px 20px"><p>还没有选项，点击下方「添加选项」开始吧</p></div>`;
       return;
     }
-    wrap.innerHTML = g.items.map((it) => `
+    wrap.innerHTML = g.items.map((it) => {
+      const img = imgSrc(it.image);
+      return `
       <div class="item-row ${state.settings.noRepeat && it.picked ? "picked" : ""}" style="${state.settings.noRepeat && it.picked ? "opacity:.45" : ""}">
-        <div class="thumb" style="${it.image ? `background-image:url('${esc(it.image)}')` : ""}">
-          ${it.image ? "" : '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>'}
+        <div class="thumb" style="${img ? `background-image:${esc(cssUrl(img))}` : ""}">
+          ${img ? "" : '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>'}
         </div>
         <div style="flex:1;min-width:0">
           <div class="i-name">${esc(it.text)}</div>
           <div class="i-sub">${it.enabled ? "参与抽取" : "已停用"}</div>
         </div>
         ${it.weight > 1 ? `<span class="weight-badge">权重 ×${it.weight}</span>` : ""}
-        <button class="mini-btn" data-edit-item="${it.id}" aria-label="编辑">
+        <button class="mini-btn" data-edit-item="${esc(it.id)}" aria-label="编辑">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
         </button>
-        <button class="mini-btn warn" data-del-item="${it.id}" aria-label="删除">
+        <button class="mini-btn warn" data-del-item="${esc(it.id)}" aria-label="删除">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
         </button>
-      </div>`).join("");
+      </div>`; }).join("");
   }
 
   /* ---- 选项编辑弹窗 ---- */
@@ -1099,19 +1258,23 @@ nav#tabbar{
   }
   function updateImgPreview() {
     const p = $("#imgPreview");
-    p.style.backgroundImage = editingItemImage ? `url('${editingItemImage}')` : "";
+    p.style.backgroundImage = editingItemImage ? cssUrl(imgSrc(editingItemImage)) : "";
     p.innerHTML = editingItemImage ? "" : '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>';
   }
-  function saveItem() {
+  async function saveItem() {
     const g = getGroup(currentGroupId);
     const text = $("#itemText").value.trim();
     if (!text) { toast("请输入选项名称"); return; }
     const weight = Math.max(1, Math.min(10, parseInt($("#itemWeight").value, 10) || 1));
+    // 新选的配图是 dataURL，保存时才写入 IndexedDB；取消编辑不会留下无用图片
+    const image = await storeImage(editingItemImage);
     if (editingItemId) {
       const it = g.items.find((x) => x.id === editingItemId);
-      Object.assign(it, { text, weight, image: editingItemImage, enabled: $("#itemEnabled").checked });
+      if (!it) { $("#itemEditorOverlay").classList.add("hidden"); return; }
+      if (imageKey(it.image) && it.image !== image) imageStore.remove(it.image); // 换图后清理旧图
+      Object.assign(it, { text, weight, image, enabled: $("#itemEnabled").checked });
     } else {
-      g.items.push({ id: uid(), text, weight, image: editingItemImage, enabled: $("#itemEnabled").checked, picked: false });
+      g.items.push({ id: uid(), text, weight, image, enabled: $("#itemEnabled").checked, picked: false });
     }
     storage.save();
     $("#itemEditorOverlay").classList.add("hidden");
@@ -1210,12 +1373,15 @@ nav#tabbar{
     const empty = $("#historyEmpty");
     if (!state.history.length) { wrap.innerHTML = ""; empty.classList.remove("hidden"); return; }
     empty.classList.add("hidden");
+    const itemById = new Map();
+    state.groups.forEach((g) => (g.items || []).forEach((it) => itemById.set(it.id, it)));
     let html = "", day = "";
     state.history.forEach((h) => {
       const dl = dayLabel(h.ts);
       if (dl !== day) { day = dl; html += `<div class="history-day">${dl}</div>`; }
+      const img = imgSrc(h.image || (itemById.get(h.itemId) || {}).image);
       html += `<div class="history-item">
-        <div class="h-thumb" style="${h.image ? `background-image:url('${esc(h.image)}')` : ""}"></div>
+        <div class="h-thumb" style="${img ? `background-image:${esc(cssUrl(img))}` : ""}"></div>
         <div class="h-body">
           <div class="h-text">${esc(h.text)}</div>
           <div class="h-meta">${esc(h.groupName)} · ${fmtTime(h.ts)}</div>
@@ -1259,7 +1425,7 @@ nav#tabbar{
 
   /* ================= 备份 / 恢复 ================= */
   function exportBackup() {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify(backupData(), null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `抽抽乐备份-${new Date().toISOString().slice(0, 10)}.json`;
@@ -1267,21 +1433,24 @@ nav#tabbar{
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     toast("备份文件已导出");
   }
+  async function restoreFromText(text) {
+    const next = sanitizeState(JSON.parse(text)); // 结构不合法会抛错，由调用方提示
+    await storeInlineImages(next);
+    state = next;
+    storage.save();
+    applySkin();
+    show("home");
+    pruneImages();
+    toast(`数据已恢复（${next.groups.length} 个分类）`);
+  }
   function importBackup(file) {
     if (!file) return;
+    if (file.size > LIMITS.file) { toast("备份文件过大，无法导入"); return; }
     const reader = new FileReader();
     reader.onload = () => {
-      try {
-        const data = JSON.parse(reader.result);
-        if (!data.groups || !Array.isArray(data.groups) || !data.settings) throw new Error("bad");
-        state = data;
-        state.history = state.history || [];
-        storage.save();
-        applySkin();
-        show("home");
-        toast("数据已恢复");
-      } catch (e) { toast("备份文件格式不正确"); }
+      restoreFromText(String(reader.result)).catch(() => toast("备份文件格式不正确，未修改任何数据", 4000));
     };
+    reader.onerror = () => toast("文件读取失败");
     reader.readAsText(file);
   }
 
@@ -1344,8 +1513,13 @@ nav#tabbar{
       try { fi.click(); } catch (e) { toast("浏览器阻止了相册访问，请检查权限设置"); }
     });
     $("#imgUrlBtn").addEventListener("click", () => {
-      const u = prompt("输入图片链接（https://…）", editingItemImage && !editingItemImage.startsWith("data:") ? editingItemImage : "");
-      if (u !== null) { editingItemImage = u.trim(); updateImgPreview(); }
+      const current = !/^(data:|idb:)/.test(editingItemImage) ? editingItemImage : "";
+      const u = prompt("输入图片链接（https://…）", current);
+      if (u !== null) {
+        const v = u.trim();
+        if (v && !/^https?:\/\//i.test(v)) { toast("请输入以 http:// 或 https:// 开头的图片链接"); return; }
+        editingItemImage = v; updateImgPreview();
+      }
     });
     $("#imgClearBtn").addEventListener("click", () => { editingItemImage = ""; updateImgPreview(); });
     // 批量导入
@@ -1416,7 +1590,7 @@ nav#tabbar{
     });
     $("#clearAllBtn").addEventListener("click", () => {
       if (confirm("清除全部数据并恢复出厂状态？建议先导出备份。")) {
-        state = defaultState(); storage.save(); applySkin(); show("home"); toast("已恢复初始状态");
+        state = defaultState(); storage.save(); applySkin(); show("home"); pruneImages(); toast("已恢复初始状态");
       }
     });
     // 弹层点击遮罩关闭
@@ -1448,7 +1622,13 @@ nav#tabbar{
         link0.rel = "manifest";
         link0.href = "manifest.webmanifest";
         document.head.appendChild(link0);
-        if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.register("sw.js").catch(() => {});
+          // Service Worker 在后台发现线上页面有更新时通知，提示用户刷新
+          navigator.serviceWorker.addEventListener("message", (e) => {
+            if (e.data && e.data.type === "updated") toast("抽抽乐有新版本，刷新页面即可更新", 6000);
+          });
+        }
         return;
       }
       // 本地文件打开时的兜底（浏览器不支持安装本地文件，仅保证功能正常运行）
@@ -1555,6 +1735,12 @@ nav#tabbar{
   setupPWA();
   setupInstall();
   show("home");
+  // 启动后把旧版内联在 localStorage 里的配图迁移到 IndexedDB，完成后刷新各视图
+  migrateImages().then(() => {
+    if (!$("#view-home").classList.contains("hidden")) renderHome();
+    if (!$("#view-group").classList.contains("hidden")) renderGroup();
+    if (!$("#view-history").classList.contains("hidden")) renderHistory();
+  });
 })();
 
 </script>
