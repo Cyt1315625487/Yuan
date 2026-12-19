@@ -369,6 +369,11 @@ nav#tabbar{
 }
 
 
+.crop-stage{width:100%;max-width:280px;aspect-ratio:1;margin:14px auto 0;background:var(--surface-2);border-radius:14px;overflow:hidden;touch-action:none}
+#cropCanvas{display:block;width:100%;height:100%;cursor:grab}
+#cropCanvas:active{cursor:grabbing}
+.crop-controls{display:flex;align-items:center;gap:14px;margin-top:14px;font-size:.85rem;color:var(--muted)}
+.crop-controls input[type=range]{flex:1;accent-color:var(--accent)}
 </style>
 </head>
 <body>
@@ -613,6 +618,25 @@ nav#tabbar{
   </div>
 </div>
 
+<!-- ========== 转盘配图裁剪弹层 ========== -->
+<div id="cropOverlay" class="overlay hidden">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h3>调整转盘配图</h3>
+    <p class="hint" style="margin-bottom:6px">拖动图片选择要显示的部分，滑动调整放大；圆形区域即转盘上显示的内容</p>
+    <div class="crop-stage" id="cropStage"><canvas id="cropCanvas"></canvas></div>
+    <div class="crop-controls">
+      <span>放大</span>
+      <input type="range" id="cropScale" min="1" max="3" step="0.01" value="1">
+      <button id="cropReset" class="link-like" style="color:var(--muted)">重置</button>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:16px">
+      <button id="cropCancel" class="btn ghost" style="flex:1">取消</button>
+      <button id="cropSave" class="btn" style="flex:2">保存</button>
+    </div>
+  </div>
+</div>
+
 <!-- ========== 批量导入弹层 ========== -->
 <div id="bulkOverlay" class="overlay hidden">
   <div class="sheet">
@@ -704,6 +728,9 @@ nav#tabbar{
     { id: "grid", name: "网格", css: "linear-gradient(rgba(255,255,255,.09) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.09) 1px, transparent 1px)", size: "26px 26px" },
     { id: "diagonal", name: "斜纹", css: "repeating-linear-gradient(45deg, rgba(255,255,255,.10) 0 6px, transparent 6px 16px)", size: "auto" },
   ];
+
+  // 转盘配图裁剪参数：scale 放大倍数（1=刚好铺满圆形），ox/oy 为裁剪中心相对图片中心的偏移（-1~1）
+  const DEFAULT_CROP = { scale: 1, ox: 0, oy: 0 };
 
   function defaultState() {
     const g1 = uid();
@@ -839,6 +866,11 @@ nav#tabbar{
   const HEX_COLOR = /^#[0-9a-f]{6}$/i;
   const str = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
   const safeImage = (v) => (typeof v === "string" && v.length <= LIMITS.image && IMAGE_REF.test(v) ? v : "");
+  const sanitizeCrop = (c) => {
+    if (!c || typeof c !== "object") return { scale: 1, ox: 0, oy: 0 };
+    const num = (v, d) => (typeof v === "number" && isFinite(v) ? v : d);
+    return { scale: Math.min(4, Math.max(1, num(c.scale, 1))), ox: Math.min(1, Math.max(-1, num(c.ox, 0))), oy: Math.min(1, Math.max(-1, num(c.oy, 0))) };
+  };
   const ENUM_RULES = {
     theme: ["system", "light", "dark"], palette: Object.keys(PALETTES), accent: DEFAULT_COLORS,
     bgPattern: PRESET_BACKGROUNDS.map((p) => p.id), mode: ["wheel", "flip"],
@@ -853,7 +885,7 @@ nav#tabbar{
         if (!it || typeof it !== "object") return null;
         const text = str(it.text, LIMITS.text);
         if (!text) return null;
-        const clean = { id: uid(), text, image: safeImage(it.image), weight: Math.min(10, Math.max(1, parseInt(it.weight, 10) || 1)), enabled: it.enabled !== false, picked: it.picked === true };
+        const clean = { id: uid(), text, image: safeImage(it.image), weight: Math.min(10, Math.max(1, parseInt(it.weight, 10) || 1)), enabled: it.enabled !== false, picked: it.picked === true, crop: sanitizeCrop(it.crop) };
         if (typeof it.id === "string") idMap.set(it.id, clean.id);
         return clean;
       }).filter(Boolean);
@@ -1019,6 +1051,42 @@ nav#tabbar{
   }
 
   /* ---- Canvas 转盘 ---- */
+  // 转盘用到的图片对象缓存：第一次画时懒加载，加载完成自动重绘
+  const wheelImgs = new Map();
+  function wheelImg(ref) {
+    const src = imgSrc(ref);
+    if (!src) return null;
+    let entry = wheelImgs.get(src);
+    if (!entry) {
+      entry = { img: null, ready: false };
+      wheelImgs.set(src, entry);
+      const im = new Image();
+      im.onload = () => { entry.img = im; entry.ready = true; if (!spinning && !$("#view-group").classList.contains("hidden") && state.settings.mode === "wheel") drawWheel(getGroup(currentGroupId)); };
+      im.onerror = () => { entry.ready = false; };
+      im.src = src;
+    }
+    return entry.ready ? entry.img : null;
+  }
+  // 把图片按裁剪参数画成圆形缩略图
+  function drawWheelThumb(ctx, img, crop, px, py, r) {
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    if (!iw || !ih) return;
+    const base = Math.min(iw, ih);
+    let srcSize = Math.min(base * (crop.scale || 1), Math.max(iw, ih));
+    if (srcSize < 8) srcSize = 8;
+    const ccx = iw / 2 + (crop.ox || 0) * srcSize / 2;
+    const ccy = ih / 2 + (crop.oy || 0) * srcSize / 2;
+    let sx = ccx - srcSize / 2, sy = ccy - srcSize / 2;
+    if (sx < 0) sx = 0; if (sx > iw - srcSize) sx = iw - srcSize;
+    if (sy < 0) sy = 0; if (sy > ih - srcSize) sy = ih - srcSize;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+    ctx.drawImage(img, sx, sy, srcSize, srcSize, px - r, py - r, 2 * r, 2 * r);
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.stroke();
+  }
+
   function drawWheel(g, highlightIdx = -1) {
     const canvas = $("#wheelCanvas");
     const dpr = window.devicePixelRatio || 1;
@@ -1057,7 +1125,14 @@ nav#tabbar{
       if (i === highlightIdx) ctx.filter = "none";
       // 分隔线
       ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 2; ctx.stroke();
-      // 文字
+      // 扇区中部画圆形配图（按用户设定的裁剪区域）
+      const midA = a + sweep / 2;
+      const tr = Math.min(R * 0.17, (sweep * R) / 2 - 4);
+      if (!isPickedOut && it.image && tr > 6) {
+        const img = wheelImg(it.image);
+        if (img) drawWheelThumb(ctx, img, it.crop || DEFAULT_CROP, cx + Math.cos(midA) * R * 0.62, cy + Math.sin(midA) * R * 0.62, tr);
+      }
+      // 文字（沿半径方向，靠近边缘）
       ctx.save();
       ctx.translate(cx, cy); ctx.rotate(a + sweep / 2);
       ctx.textAlign = "right"; ctx.textBaseline = "middle";
@@ -1232,10 +1307,10 @@ nav#tabbar{
     if (editingItemId) {
       const it = g.items.find((x) => x.id === editingItemId);
       if (!it) { $("#itemEditorOverlay").classList.add("hidden"); return; }
-      if (imageKey(it.image) && it.image !== image) imageStore.remove(it.image); // 换图后清理旧图
+      if (imageKey(it.image) && it.image !== image) { imageStore.remove(it.image); it.crop = { ...DEFAULT_CROP }; } // 换图后裁剪作废
       Object.assign(it, { text, weight, image, enabled: $("#itemEnabled").checked });
     } else {
-      g.items.push({ id: uid(), text, weight, image, enabled: $("#itemEnabled").checked, picked: false });
+      g.items.push({ id: uid(), text, weight, image, enabled: $("#itemEnabled").checked, picked: false, crop: { ...DEFAULT_CROP } });
     }
     storage.save();
     $("#itemEditorOverlay").classList.add("hidden");
@@ -1262,6 +1337,65 @@ nav#tabbar{
       img.src = reader.result;
     };
     reader.readAsDataURL(file);
+  }
+
+  /* ---- 转盘配图裁剪：点击转盘扇区后调整该选项图片在转盘上的显示区域 ---- */
+  let cropItem = null, cropImg = null, crop = { ...DEFAULT_CROP }, cropDrag = null;
+  function openCropEditor(it) {
+    if (!it || !it.image) { toast("该选项没有配图，可在选项里添加后再调整"); return; }
+    cropItem = it;
+    crop = { ...(it.crop || DEFAULT_CROP) };
+    const src = imgSrc(it.image);
+    const im = new Image();
+    im.onload = () => { cropImg = im; $("#cropScale").value = crop.scale; renderCropCanvas(); };
+    im.onerror = () => { toast("配图加载失败"); closeCropEditor(); };
+    im.src = src;
+    $("#cropOverlay").classList.remove("hidden");
+  }
+  function closeCropEditor() { $("#cropOverlay").classList.add("hidden"); cropItem = null; cropImg = null; cropDrag = null; }
+  function renderCropCanvas() {
+    const canvas = $("#cropCanvas");
+    const dpr = window.devicePixelRatio || 1;
+    const size = canvas.clientWidth || 260;
+    if (canvas.width !== Math.round(size * dpr)) { canvas.width = canvas.height = Math.round(size * dpr); }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, size, size);
+    if (!cropImg) return;
+    const iw = cropImg.naturalWidth, ih = cropImg.naturalHeight;
+    const fit = Math.min(size / iw, size / ih); // 整图按 contain 适配进画布
+    const dw = iw * fit, dh = ih * fit, dx = (size - dw) / 2, dy = (size - dh) / 2;
+    // 暗淡整图
+    ctx.globalAlpha = 0.38; ctx.drawImage(cropImg, dx, dy, dw, dh); ctx.globalAlpha = 1;
+    // 计算裁剪窗口（源坐标）
+    const base = Math.min(iw, ih);
+    let srcSize = Math.min(base * (crop.scale || 1), Math.max(iw, ih));
+    if (srcSize < 8) srcSize = 8;
+    let ccx = iw / 2 + (crop.ox || 0) * srcSize / 2;
+    let ccy = ih / 2 + (crop.oy || 0) * srcSize / 2;
+    let sx = ccx - srcSize / 2, sy = ccy - srcSize / 2;
+    if (sx < 0) sx = 0; if (sx > iw - srcSize) sx = iw - srcSize;
+    if (sy < 0) sy = 0; if (sy > ih - srcSize) sy = ih - srcSize;
+    // 圆形高亮区域
+    const cx = dx + (sx + srcSize / 2) * fit, cy = dy + (sy + srcSize / 2) * fit, r = (srcSize / 2) * fit;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+    ctx.drawImage(cropImg, dx, dy, dw, dh);
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.lineWidth = 2.5; ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent") || "#6c8cff"; ctx.stroke();
+    // 记录映射供拖动用
+    canvas._fit = { dx, dy, fit, iw, ih, srcSize, sx, sy };
+  }
+  function cropPointerToOffset(clientX, clientY) {
+    const canvas = $("#cropCanvas"); const rect = canvas.getBoundingClientRect();
+    const f = canvas._fit; if (!f) return null;
+    let ccx = (clientX - rect.left - f.dx) / f.fit; // 源坐标
+    let ccy = (clientY - rect.top - f.dy) / f.fit;
+    ccx = Math.min(f.iw, Math.max(0, ccx)); ccy = Math.min(f.ih, Math.max(0, ccy));
+    const ox = (ccx - f.iw / 2) / (f.srcSize / 2);
+    const oy = (ccy - f.ih / 2) / (f.srcSize / 2);
+    return { ox: Math.min(1, Math.max(-1, ox)), oy: Math.min(1, Math.max(-1, oy)) };
   }
 
   /* ---- 批量导入 ---- */
@@ -1483,6 +1617,50 @@ nav#tabbar{
       try { fi.click(); } catch (e) { toast("浏览器阻止了相册访问，请检查权限设置"); }
     });
     $("#imgClearBtn").addEventListener("click", () => { editingItemImage = ""; updateImgPreview(); });
+    // 转盘点击：定位到具体扇区，打开该选项的配图裁剪弹层
+    $("#wheelCanvas").addEventListener("click", (e) => {
+      if (spinning) return;
+      const g = getGroup(currentGroupId); if (!g) return;
+      const c = e.currentTarget; const rect = c.getBoundingClientRect();
+      const size = rect.width; const cx = size / 2, cy = size / 2, R = size / 2 - 2;
+      const dx = e.clientX - rect.left, dy = e.clientY - rect.top;
+      const rad = Math.hypot(dx - cx, dy - cy);
+      if (rad > R || rad < R * 0.18) return; // 点到中心枢纽或转盘外忽略
+      const enabled = g.items.filter((i) => i.enabled);
+      if (!enabled.length) return;
+      const weights = enabled.map((i) => Math.max(1, i.weight | 0));
+      const totalW = weights.reduce((s, w) => s + w, 0);
+      let ang = Math.atan2(dy - cy, dx - cx);
+      ang = ((ang - wheelAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      let acc = 0, idx = enabled.length - 1;
+      for (let i = 0; i < enabled.length; i++) {
+        const sw = (weights[i] / totalW) * Math.PI * 2;
+        if (ang < acc + sw) { idx = i; break; }
+        acc += sw;
+      }
+      openCropEditor(enabled[idx]);
+    });
+    // 裁剪弹层
+    $("#cropSave").addEventListener("click", () => {
+      if (!cropItem) return;
+      cropItem.crop = { ...crop };
+      storage.save();
+      closeCropEditor();
+      if (!$("#view-group").classList.contains("hidden") && state.settings.mode === "wheel") drawWheel(getGroup(currentGroupId));
+      toast("已保存裁剪");
+    });
+    $("#cropCancel").addEventListener("click", closeCropEditor);
+    $("#cropReset").addEventListener("click", () => { crop = { ...DEFAULT_CROP }; $("#cropScale").value = 1; renderCropCanvas(); });
+    $("#cropScale").addEventListener("input", (e) => { crop.scale = Math.min(4, Math.max(1, parseFloat(e.target.value) || 1)); renderCropCanvas(); });
+    (() => {
+      const canvas = $("#cropCanvas");
+      const start = (x, y) => { cropDrag = { x, y }; };
+      const move = (x, y) => { if (!cropDrag) return; const o = cropPointerToOffset(x, y); if (o) { crop.ox = o.ox; crop.oy = o.oy; renderCropCanvas(); } };
+      const end = () => { cropDrag = null; };
+      canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); start(e.clientX, e.clientY); });
+      canvas.addEventListener("pointermove", (e) => move(e.clientX, e.clientY));
+      canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end);
+    })();
     // 批量导入
     $("#bulkSave").addEventListener("click", doBulkImport);
     $("#bulkCancel").addEventListener("click", () => $("#bulkOverlay").classList.add("hidden"));
