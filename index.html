@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#6c8cff">
-<title>缘</title>
+<title>缘，妙不可言</title>
 <style>
 /* 抽抽乐 ChouChouLe — 单文件中文抽取 App */
 :root{
@@ -396,7 +396,7 @@ nav#tabbar{
     <button id="backBtn" class="icon-btn hidden" aria-label="返回">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m7-7-7 7 7 7"/></svg>
     </button>
-    <div id="headerTitle">缘</div>
+    <div id="headerTitle">缘，妙不可言</div>
     <button id="newGroupBtn" class="icon-btn accent" aria-label="新建分类">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
     </button>
@@ -555,7 +555,7 @@ nav#tabbar{
       </div>
 
       <div class="about-card">
-        <div class="a-name">缘</div>
+        <div class="a-name">缘，妙不可言</div>
         全中文 · 无广告 · 无需联网 · 数据只存在本机<br>
         抽取引擎设计参考开源项目 RandomFlows（GPL-3.0）<br>
       </div>
@@ -1025,7 +1025,7 @@ nav#tabbar{
   function show(view) {
     views.forEach((v) => $("#view-" + v).classList.toggle("hidden", v !== view));
     $$("#tabbar .tab").forEach((t) => t.classList.toggle("active", t.dataset.view === view));
-    const titles = { home: "缘", group: "", history: "历史记录", settings: "设置与皮肤", number: "随机数" };
+    const titles = { home: "缘，妙不可言", group: "", history: "历史记录", settings: "设置与皮肤", number: "随机数" };
     $("#headerTitle").textContent = view === "group" ? (getGroup(currentGroupId) || {}).name || "抽取" : titles[view];
     $("#backBtn").classList.toggle("hidden", view !== "group");
     if (view === "home") renderHome();
