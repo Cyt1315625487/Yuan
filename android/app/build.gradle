@@ -1,0 +1,59 @@
+import java.util.Properties
+
+plugins {
+    id "com.android.application"
+}
+
+// 签名信息放在 android/keystore/（不提交到仓库）；没有签名文件时退回调试签名，方便别人自行编译试用
+def signProps = new Properties()
+def signPropsFile = rootProject.file("keystore/keystore.properties")
+def hasReleaseKey = signPropsFile.exists()
+if (hasReleaseKey) {
+    signPropsFile.withInputStream { signProps.load(it) }
+}
+
+android {
+    namespace "io.github.cyt1315625487.chouchoule"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "io.github.cyt1315625487.chouchoule"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseKey) {
+                storeFile rootProject.file("keystore/chouchoule.jks")
+                storePassword signProps.getProperty("storePassword")
+                keyAlias signProps.getProperty("keyAlias")
+                keyPassword signProps.getProperty("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig hasReleaseKey ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// 页面源码只保留一份：仓库根目录的 index.html，构建时复制进 APK 的 assets
+def webAssetsDir = layout.buildDirectory.dir("generated/webAssets")
+android.sourceSets.main.assets.srcDirs += [webAssetsDir]
+
+tasks.register("copyWebApp", Copy) {
+    from file("../../index.html")
+    into webAssetsDir
+}
+tasks.named("preBuild") { dependsOn "copyWebApp" }

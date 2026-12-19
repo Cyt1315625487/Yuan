@@ -4,9 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#6c8cff">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>抽抽乐 · 中文随机抽取</title>
 <style>
 /* 抽抽乐 ChouChouLe — 单文件中文抽取 App */
@@ -57,12 +54,12 @@ img{display:block;max-width:100%}
 .file-input{position:absolute;left:-9999px;top:0;width:1px;height:1px;opacity:.01;overflow:hidden}
 
 /* ============ App Shell ============ */
-#app{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;position:relative}
+#app{max-width:520px;margin:0 auto;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;position:relative}
 header{
   display:flex;align-items:center;gap:12px;
   padding:calc(env(safe-area-inset-top,0px) + 14px) 18px 14px;
   position:sticky;top:0;z-index:20;
-  background:color-mix(in srgb,var(--bg) 82%, transparent);
+  background:var(--bg);background:color-mix(in srgb,var(--bg) 82%, transparent);
   backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
   border-bottom:1px solid var(--border);
 }
@@ -87,7 +84,7 @@ nav#tabbar{
   width:100%;max-width:520px;z-index:20;
   display:flex;justify-content:space-around;
   padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));
-  background:color-mix(in srgb,var(--surface) 92%, transparent);
+  background:var(--surface);background:color-mix(in srgb,var(--surface) 92%, transparent);
   backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
   border-top:1px solid var(--border);
 }
@@ -182,7 +179,7 @@ nav#tabbar{
   display:block;margin:16px auto 0;width:min(70vw,240px);height:64px;
   border-radius:99px;font-size:1.15rem;font-weight:800;letter-spacing:4px;
   background:linear-gradient(135deg,var(--accent),var(--accent-2));
-  color:#fff;box-shadow:0 10px 30px color-mix(in srgb,var(--accent) 45%, transparent);
+  color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.25);box-shadow:0 10px 30px color-mix(in srgb,var(--accent) 45%, transparent);
   transition:transform .12s;
 }
 #bigSpinBtn:active{transform:scale(.95)}
@@ -253,7 +250,7 @@ nav#tabbar{
 @keyframes sheetUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 .sheet{
-  width:100%;max-width:520px;max-height:82dvh;overflow-y:auto;
+  width:100%;max-width:520px;max-height:82vh;max-height:82dvh;overflow-y:auto;
   background:var(--surface);border-radius:24px 24px 0 0;
   border-top:1px solid var(--border);
   padding:14px 20px calc(20px + env(safe-area-inset-bottom,0px));
@@ -362,7 +359,7 @@ nav#tabbar{
 @media(min-width:640px){
   body{padding:24px 0}
   #app{
-    min-height:calc(100dvh - 48px);border-radius:32px;overflow:hidden;
+    min-height:calc(100vh - 48px);min-height:calc(100dvh - 48px);border-radius:32px;overflow:hidden;
     border:1px solid var(--border);box-shadow:var(--shadow);
   }
   nav#tabbar{bottom:24px;border-radius:0 0 32px 32px;border:1px solid var(--border);border-top:1px solid var(--border)}
@@ -371,23 +368,6 @@ nav#tabbar{
   .sheet{border-radius:24px;margin-bottom:24px}
 }
 
-/* ============ 安装横幅与指引 ============ */
-.install-banner{
-  display:flex;align-items:center;gap:12px;margin:2px 0 16px;
-  padding:12px 14px;border-radius:var(--radius);
-  background:linear-gradient(135deg, color-mix(in srgb,var(--accent) 16%, var(--surface)), var(--surface));
-  border:1px solid color-mix(in srgb,var(--accent) 40%, var(--border));
-}
-.install-banner>svg{width:26px;height:26px;stroke:var(--accent);flex-shrink:0}
-.install-banner .ib-text{flex:1;display:flex;flex-direction:column;min-width:0}
-.install-banner .ib-text b{font-size:.9rem}
-.install-banner .ib-text span{font-size:.7rem;color:var(--muted)}
-.ib-close{
-  width:30px;height:30px;border-radius:8px;color:var(--muted);
-  font-size:1.25rem;line-height:1;display:grid;place-items:center;flex-shrink:0;
-}
-.steps{padding-left:22px;display:flex;flex-direction:column;gap:10px;font-size:.9rem}
-.steps li{line-height:1.6}
 
 </style>
 </head>
@@ -406,12 +386,6 @@ nav#tabbar{
   <main>
     <!-- ========== 首页：分类 ========== -->
     <section id="view-home" class="view">
-      <div id="installBanner" class="install-banner hidden">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
-        <div class="ib-text"><b>安装到桌面</b><span>点「安装」一步直达系统确认；不支持的浏览器会显示对应步骤</span></div>
-        <button id="installOpenBtn" class="btn" style="padding:8px 16px;font-size:.8rem;flex-shrink:0">安装</button>
-        <button id="installDismiss" class="ib-close" aria-label="关闭">×</button>
-      </div>
       <div class="section-head">
         <h2>我的分类</h2>
       </div>
@@ -565,8 +539,6 @@ nav#tabbar{
         <div class="a-name">抽抽乐</div>
         全中文 · 无广告 · 无需联网 · 数据只存在本机<br>
         抽取引擎设计参考开源项目 RandomFlows（GPL-3.0）<br>
-        可「添加到主屏幕」当作 App 使用<br>
-        <button id="installEntryBtn" class="btn ghost" style="margin-top:12px;padding:10px 22px">安装到桌面</button>
       </div>
     </section>
   </main>
@@ -620,7 +592,6 @@ nav#tabbar{
         <div class="img-preview" id="imgPreview"></div>
         <div class="ip-actions">
           <button id="pickImgBtn" class="btn ghost" style="padding:8px 12px;font-size:.8rem">从相册选择</button>
-          <button id="imgUrlBtn" class="link-like">使用图片链接</button>
           <button id="imgClearBtn" class="link-like" style="color:var(--muted)">移除配图</button>
         </div>
       </div>
@@ -680,18 +651,6 @@ nav#tabbar{
   </div>
 </div>
 
-<!-- ========== 安装指引弹层 ========== -->
-<div id="installOverlay" class="overlay hidden">
-  <div class="sheet">
-    <div class="sheet-handle"></div>
-    <h3>把「抽抽乐」安装到桌面</h3>
-    <p class="hint" style="margin-bottom:14px">安装后无需先打开浏览器，点桌面图标即可全屏使用；数据仍只保存在本机。</p>
-    <button id="installNowBtn" class="btn block hidden" style="margin-bottom:16px">立即安装</button>
-    <ol id="installSteps" class="steps"></ol>
-    <div class="hint" style="margin-top:12px">提示：若浏览器确实不支持安装，把本页加入「书签/收藏」也能随时打开，功能完全一样。</div>
-    <button id="installClose" class="btn ghost block" style="margin-top:16px">知道了</button>
-  </div>
-</div>
 
 <input type="file" id="importFileInput" accept="application/json,.json" class="file-input">
 <div id="toast"></div>
@@ -711,6 +670,8 @@ nav#tabbar{
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   // 生成安全的 CSS url()：引号、反斜杠等先转成 CSS 十六进制转义，再配合 esc() 放进 style 属性
   const cssUrl = (v) => `url("${String(v).replace(/["'\\<>\n\r\f]/g, (c) => "\\" + c.codePointAt(0).toString(16) + " ")}")`;
+  // 安卓 App 注入的本地接口（保存文件、复制、状态栏颜色）；在浏览器里打开时为 null，自动走浏览器方式
+  const bridge = window.CclAndroid || null;
 
   const storage = {
     load() {
@@ -770,7 +731,6 @@ nav#tabbar{
         haptics: true,
         noRepeat: false,            // 不重复抽取（抽过的暂时移出奖池）
         slowStop: true,             // 缓停效果
-        installDismissed: false,    // 是否已关闭安装横幅
       },
     };
   }
@@ -883,7 +843,7 @@ nav#tabbar{
     theme: ["system", "light", "dark"], palette: Object.keys(PALETTES), accent: DEFAULT_COLORS,
     bgPattern: PRESET_BACKGROUNDS.map((p) => p.id), mode: ["wheel", "flip"],
   };
-  const BOOL_RULES = ["sound", "haptics", "noRepeat", "slowStop", "installDismissed"];
+  const BOOL_RULES = ["sound", "haptics", "noRepeat", "slowStop"];
   function sanitizeState(raw) {
     if (!raw || typeof raw !== "object" || !Array.isArray(raw.groups) || raw.groups.length > LIMITS.groups) throw new Error("bad backup");
     const idMap = new Map(); // 旧选项 id → 新 id，供历史记录关联配图
@@ -937,6 +897,7 @@ nav#tabbar{
     const pat = PRESET_BACKGROUNDS.find((p) => p.id === s.bgPattern) || PRESET_BACKGROUNDS[0];
     document.body.style.backgroundImage = pat.css || "";
     document.body.style.backgroundSize = pat.size || "";
+    if (bridge) bridge.setTheme(dark); // App 内同步状态栏颜色
   }
   function lighten(hex, amt) {
     const n = parseInt(hex.slice(1), 16);
@@ -1426,9 +1387,18 @@ nav#tabbar{
   /* ================= 备份 / 恢复 ================= */
   function exportBackup() {
     const blob = new Blob([JSON.stringify(backupData(), null, 2)], { type: "application/json" });
+    const d = new Date(), p = (n) => String(n).padStart(2, "0");
+    const name = `抽抽乐备份-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.json`;
+    if (bridge) {
+      // App 内：交给系统“保存文件”对话框，由用户选择保存位置
+      const r = new FileReader();
+      r.onload = () => bridge.saveFile(name, "application/json", String(r.result).split(",")[1]);
+      r.readAsDataURL(blob);
+      return;
+    }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `抽抽乐备份-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     toast("备份文件已导出");
@@ -1512,15 +1482,6 @@ nav#tabbar{
       fi.value = ""; // 允许重复选择同一张图
       try { fi.click(); } catch (e) { toast("浏览器阻止了相册访问，请检查权限设置"); }
     });
-    $("#imgUrlBtn").addEventListener("click", () => {
-      const current = !/^(data:|idb:)/.test(editingItemImage) ? editingItemImage : "";
-      const u = prompt("输入图片链接（https://…）", current);
-      if (u !== null) {
-        const v = u.trim();
-        if (v && !/^https?:\/\//i.test(v)) { toast("请输入以 http:// 或 https:// 开头的图片链接"); return; }
-        editingItemImage = v; updateImgPreview();
-      }
-    });
     $("#imgClearBtn").addEventListener("click", () => { editingItemImage = ""; updateImgPreview(); });
     // 批量导入
     $("#bulkSave").addEventListener("click", doBulkImport);
@@ -1603,6 +1564,7 @@ nav#tabbar{
     });
   }
   function copyText(t) {
+    if (bridge) { bridge.copy(t); toast("已复制"); return; }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(t).then(() => toast("已复制"), () => toast("复制失败"));
     } else {
@@ -1613,127 +1575,20 @@ nav#tabbar{
     }
   }
 
-  /* ================= PWA ================= */
-  function setupPWA() {
-    try {
-      if (/^https?:$/.test(location.protocol)) {
-        // HTTPS 部署时：使用标准 manifest + Service Worker，满足 Chrome/Edge 可安装条件
-        const link0 = document.createElement("link");
-        link0.rel = "manifest";
-        link0.href = "manifest.webmanifest";
-        document.head.appendChild(link0);
-        if ("serviceWorker" in navigator) {
-          navigator.serviceWorker.register("sw.js").catch(() => {});
-          // Service Worker 在后台发现线上页面有更新时通知，提示用户刷新
-          navigator.serviceWorker.addEventListener("message", (e) => {
-            if (e.data && e.data.type === "updated") toast("抽抽乐有新版本，刷新页面即可更新", 6000);
-          });
-        }
-        return;
-      }
-      // 本地文件打开时的兜底（浏览器不支持安装本地文件，仅保证功能正常运行）
-      const iconSvg = encodeURIComponent(
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#6c8cff"/><circle cx="256" cy="256" r="150" fill="none" stroke="#fff" stroke-width="26"/><circle cx="256" cy="256" r="34" fill="#fff"/><path d="M256 106v60M256 396v60M106 256h60M346 256h60" stroke="#fff" stroke-width="26" stroke-linecap="round"/></svg>`);
-      const manifest = {
-        name: "抽抽乐", short_name: "抽抽乐", start_url: ".", display: "standalone",
-        background_color: "#0f1115", theme_color: "#6c8cff",
-        icons: [192, 512].map((s) => ({ src: `data:image/svg+xml,${iconSvg}`, sizes: `${s}x${s}`, type: "image/svg+xml" })),
-      };
-      const link = document.createElement("link");
-      link.rel = "manifest";
-      link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/json" }));
-      document.head.appendChild(link);
-    } catch (e) {}
-  }
-
-  /* ================= 安装到桌面（应用内指引） ================= */
-  let deferredInstallPrompt = null;
-  const INSTALL_STEPS = {
-    wechat: ["点击右上角「···」菜单", "选择「在浏览器打开」（建议用系统浏览器或 Chrome）", "打开后点浏览器菜单，选择「添加到主屏幕」或「安装应用」"],
-    ios: ["点击底部工具栏的「分享」按钮（方框加向上箭头的图标）", "在弹出的菜单中向下滑动", "点击「添加到主屏幕」，再点右上角「添加」"],
-    android: ["用 https:// 网址打开后：直接点本页「安装」按钮，或浏览器菜单「⋮」→「安装应用」", "在系统确认弹窗中点「安装」，桌面即出现图标", "若菜单里仍没有：菜单 →「添加到主屏幕」可创建普通快捷方式"],
-    desktop: ["点击浏览器右上角菜单（⋮ 或 ⋯）", "找到「保存并分享」或「更多工具」", "选择「创建快捷方式」或「将此页面安装为应用」"],
+  /* ================= App 内的系统回调 ================= */
+  // 保存文件的系统对话框关闭后，App 回调此函数告知结果
+  window.__cclSaved = (ok) => toast(ok ? "备份文件已导出" : "已取消导出");
+  // 安卓返回键：先关闭最上层弹层，再从分类页回首页，都没有可返回的页面时交给系统退出
+  window.__cclBack = () => {
+    const open = $$(".overlay").find((o) => !o.classList.contains("hidden"));
+    if (open) { open.classList.add("hidden"); return true; }
+    if (!$("#view-group").classList.contains("hidden")) { show("home"); return true; }
+    return false;
   };
-  function detectPlatform() {
-    const ua = navigator.userAgent;
-    if (/MicroMessenger/i.test(ua)) return "wechat";
-    if (/iPhone|iPad|iPod/i.test(ua)) return "ios";
-    if (/Android/i.test(ua)) return "android";
-    return "desktop";
-  }
-  function openInstallGuide() {
-    const isLocal = !/^https?:$/.test(location.protocol);
-    const steps = INSTALL_STEPS[detectPlatform()];
-    let html = "";
-    if (isLocal) {
-      html += `<li style="color:var(--danger);font-weight:600">检测到当前打开的是手机上的本地文件——任何浏览器都禁止安装本地文件，这就是安装按钮变灰或消失的原因。</li>
-      <li>解决办法：把随附的部署包上传到任意免费静态托管（Gitee Pages / GitHub Pages / Vercel，详见包内「部署说明.txt」），用分配到的 https:// 网址打开后，本按钮即可一键安装，浏览器菜单里的「安装应用」也会恢复可用。</li>`;
-    }
-    html += steps.map((s) => `<li>${esc(s)}</li>`).join("");
-    $("#installSteps").innerHTML = html;
-    $("#installNowBtn").classList.toggle("hidden", !deferredInstallPrompt);
-    $("#installOverlay").classList.remove("hidden");
-  }
-  function setupInstall() {
-    if (state.settings.installDismissed !== true) $("#installBanner").classList.remove("hidden");
-    // 支持的浏览器（如安卓 Chrome / 桌面 Edge）会触发原生安装事件
-    window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
-      deferredInstallPrompt = e;
-    });
-    window.addEventListener("appinstalled", () => {
-      state.settings.installDismissed = true; storage.save();
-      $("#installBanner").classList.add("hidden");
-      $("#installOverlay").classList.add("hidden");
-      toast("已安装到桌面");
-    });
-    $("#installOpenBtn").addEventListener("click", async () => {
-      // 支持原生安装的浏览器：点「安装」直接弹系统安装确认，一步完成
-      if (deferredInstallPrompt) {
-        try {
-          deferredInstallPrompt.prompt();
-          const r = await deferredInstallPrompt.userChoice;
-          if (r && r.outcome === "accepted") {
-            state.settings.installDismissed = true; storage.save();
-            $("#installBanner").classList.add("hidden");
-            toast("已开始安装，稍候桌面会出现图标");
-            deferredInstallPrompt = null;
-            return;
-          }
-        } catch (e) {}
-        deferredInstallPrompt = null;
-      }
-      // 不支持直装的浏览器：自动给出对应浏览器的操作步骤
-      openInstallGuide();
-    });
-    $("#installEntryBtn").addEventListener("click", openInstallGuide);
-    $("#installDismiss").addEventListener("click", () => {
-      state.settings.installDismissed = true; storage.save();
-      $("#installBanner").classList.add("hidden");
-    });
-    $("#installClose").addEventListener("click", () => $("#installOverlay").classList.add("hidden"));
-    $("#installNowBtn").addEventListener("click", async () => {
-      if (!deferredInstallPrompt) return;
-      deferredInstallPrompt.prompt();
-      try {
-        const r = await deferredInstallPrompt.userChoice;
-        if (r && r.outcome === "accepted") {
-          state.settings.installDismissed = true; storage.save();
-          $("#installBanner").classList.add("hidden");
-          $("#installOverlay").classList.add("hidden");
-          toast("已开始安装");
-        }
-      } catch (e) {}
-      deferredInstallPrompt = null;
-      $("#installNowBtn").classList.add("hidden");
-    });
-  }
 
   /* ================= 启动 ================= */
   applySkin();
   bind();
-  setupPWA();
-  setupInstall();
   show("home");
   // 启动后把旧版内联在 localStorage 里的配图迁移到 IndexedDB，完成后刷新各视图
   migrateImages().then(() => {

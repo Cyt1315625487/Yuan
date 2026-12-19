@@ -1,0 +1,15 @@
+# Android 构建产物与本地配置
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/captures/
+android/*.iml
+android/app/*.iml
+
+# 签名密钥：只保存在本机，不要提交
+android/keystore/
+
+# 打包出的 APK 统一放这里
+*.apk
+!dist/*.apk
