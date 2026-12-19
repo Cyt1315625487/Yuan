@@ -1,0 +1,56 @@
+name: 发布 Release
+
+# 打 v* 标签时自动创建对应的 GitHub Release，并附上 dist/ 里已构建好的 APK
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 读取版本号
+        id: ver
+        run: |
+          v=$(awk -F'"' '/versionName/{print $2; exit}' android/app/build.gradle)
+          echo "name=$v" >> "$GITHUB_OUTPUT"
+          echo "apk=dist/chouchoule-$v.apk" >> "$GITHUB_OUTPUT"
+
+      - name: 确认 APK 存在
+        run: |
+          test -f "${{ steps.ver.outputs.apk }}" || { echo "未找到 ${{ steps.ver.outputs.apk }}，请先在本地构建并提交到 dist/"; exit 1; }
+
+      - name: 创建 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: 抽抽乐 v${{ steps.ver.outputs.name }}
+          tag_name: ${{ github.ref_name }}
+          files: ${{ steps.ver.outputs.apk }}
+          generate_release_notes: true
+          body: |
+            ## 安装
+
+            1. 在下方「Assets」里下载 `chouchoule-${{ steps.ver.outputs.name }}.apk`
+            2. 把 APK 发到手机上，用系统自带的文件管理器打开并安装
+            3. 系统提示「未知来源应用」时选择允许；支持安卓 7.0 及以上
+
+            ## 特点
+
+            - **不联网**：应用没有任何权限，安装时不询问授权，运行时也无法访问网络
+            - **数据只在本机**：分类、选项、配图、历史全部存在应用私有目录，不参与系统云备份和换机迁移
+            - **卸载即清空**：卸载后以上数据全部删除，重新安装等同首次安装
+            - **无广告、无第三方组件**：页面打包在 APK 内，由系统自带 WebView 运行
+
+            ## 更新方法
+
+            直接安装新版即可覆盖旧版，已有数据保留（需使用同一签名密钥构建的版本）。
+
+            ## 本次更新
+
+            详见下方自动生成的提交记录，以及仓库根目录的 `CHANGELOG.md`。
