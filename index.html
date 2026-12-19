@@ -219,6 +219,7 @@ nav#tabbar{
 .num-row{display:flex;gap:12px;align-items:center}
 .num-row label{flex:0 0 auto;color:var(--muted);font-size:.9rem;width:64px}
 .num-row input{flex:1}
+#view-number .num-row input{font-size:1.35rem;font-weight:700;padding:14px 16px;color:#111;background:#e7e8ef;border:1.5px solid var(--border)}
 .num-result{
   min-height:128px;display:grid;place-items:center;text-align:center;word-break:break-all;
   font-size:3rem;font-weight:800;color:var(--accent);
@@ -581,13 +582,13 @@ nav#tabbar{
       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
       分类
     </button>
-    <button class="tab" data-view="history">
-      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
-      历史
-    </button>
     <button class="tab" data-view="number">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h10M4 17h7M15 14l4 4m0-4-4 4"/></svg>
       随机数
+    </button>
+    <button class="tab" data-view="history">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+      历史
     </button>
     <button class="tab" data-view="settings">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
@@ -1726,12 +1727,35 @@ nav#tabbar{
     $("#cropCancel").addEventListener("click", closeCropEditor);
     $("#cropReset").addEventListener("click", () => { crop = { ...DEFAULT_CROP }; $("#cropScale").value = 1; renderCropCanvas(); });
     $("#cropScale").addEventListener("input", (e) => { crop.scale = Math.min(4, Math.max(1, parseFloat(e.target.value) || 1)); renderCropCanvas(); });
+    // 裁剪手势：单指拖动移动照片，双指拉伸缩放照片；扇形窗口固定不动
     (() => {
       const canvas = $("#cropCanvas");
-      const start = (x, y) => { cropDrag = { x, y, ox: crop.ox, oy: crop.oy }; };
-      const end = () => { cropDrag = null; };
-      canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); start(e.clientX, e.clientY); });
-      canvas.addEventListener("pointermove", (e) => onCropPointerMove(e.clientX, e.clientY));
+      const ptrs = new Map(); // pointerId -> {x,y}
+      let pinch = null;       // {dist, scale}
+      const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+      const rebase = () => {
+        if (ptrs.size === 1) { const p = [...ptrs.values()][0]; cropDrag = { x: p.x, y: p.y, ox: crop.ox, oy: crop.oy }; }
+        else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { dist: dist(a, b), scale: crop.scale }; }
+        else { cropDrag = null; pinch = null; }
+      };
+      canvas.addEventListener("pointerdown", (e) => {
+        try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+        ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        rebase();
+      });
+      canvas.addEventListener("pointermove", (e) => {
+        if (!ptrs.has(e.pointerId)) return;
+        ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (ptrs.size >= 2 && pinch) {
+          const [a, b] = [...ptrs.values()];
+          crop.scale = Math.min(4, Math.max(1, pinch.scale * dist(a, b) / pinch.dist));
+          $("#cropScale").value = crop.scale;
+          renderCropCanvas();
+        } else if (cropDrag) {
+          onCropPointerMove(e.clientX, e.clientY);
+        }
+      });
+      const end = (e) => { ptrs.delete(e.pointerId); rebase(); };
       canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end);
     })();
     // 批量导入
