@@ -4,7 +4,7 @@
 
 ## 安装
 
-1. 打开 [Releases](https://github.com/Cyt1315625487/chouchoule/releases)，下载最新的 `chouchoule-x.x.x.apk`
+1. 打开 [Releases](https://github.com/Cyt1315625487/chouchoule/releases)，下载最新的 `Yuan.apk`
 2. 把 APK 发到手机上，用文件管理器打开并安装（系统提示“未知来源应用”时选择允许）
 3. 支持安卓 7.0 及以上
 
