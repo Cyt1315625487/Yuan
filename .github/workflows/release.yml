@@ -20,7 +20,7 @@ jobs:
         run: |
           v=$(awk -F'"' '/versionName/{print $2; exit}' android/app/build.gradle)
           echo "name=$v" >> "$GITHUB_OUTPUT"
-          echo "apk=dist/chouchoule-$v.apk" >> "$GITHUB_OUTPUT"
+          echo "apk=dist/Yuan.apk" >> "$GITHUB_OUTPUT"
 
       - name: 确认 APK 存在
         run: |
@@ -36,7 +36,7 @@ jobs:
           body: |
             ## 安装
 
-            1. 在下方「Assets」里下载 `chouchoule-${{ steps.ver.outputs.name }}.apk`
+            1. 在下方「Assets」里下载 `Yuan.apk`
             2. 把 APK 发到手机上，用系统自带的文件管理器打开并安装
             3. 系统提示「未知来源应用」时选择允许；支持安卓 7.0 及以上
 
