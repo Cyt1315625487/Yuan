@@ -35,7 +35,7 @@ jobs:
       - name: 创建 Release
         uses: softprops/action-gh-release@v2
         with:
-          name: 缘，妙不可言 v${{ steps.ver.outputs.name }}
+          name: 缘 v${{ steps.ver.outputs.name }}
           tag_name: ${{ github.ref_name }}
           files: ${{ steps.ver.outputs.apk }}
           generate_release_notes: true
