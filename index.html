@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#6c8cff">
-<title>抽抽乐 · 中文随机抽取</title>
+<title>缘，妙不可言</title>
 <style>
 /* 抽抽乐 ChouChouLe — 单文件中文抽取 App */
 :root{
@@ -210,9 +210,22 @@ nav#tabbar{
   background:var(--surface);border:2px solid var(--accent);
   box-shadow:var(--shadow);word-break:break-all;
 }
-.flip-front .ff-text{font-size:1.4rem;font-weight:800}
-.flip-front img{width:100%;height:55%;object-fit:cover;border-radius:12px}
+.flip-front .ff-text{position:relative;z-index:2;font-size:1.4rem;font-weight:800;text-shadow:0 2px 10px rgba(0,0,0,.7)}
+.flip-front img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:20px;transform-origin:center}
 #flipCard.flipped .flip-inner{transform:rotateY(180deg)}
+
+/* ============ 随机数 ============ */
+#view-number{padding:24px 18px;display:flex;flex-direction:column;gap:18px}
+.num-row{display:flex;gap:12px;align-items:center}
+.num-row label{flex:0 0 auto;color:var(--muted);font-size:.9rem;width:64px}
+.num-row input{flex:1}
+.num-result{
+  min-height:128px;display:grid;place-items:center;text-align:center;word-break:break-all;
+  font-size:3rem;font-weight:800;color:var(--accent);
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:10px;line-height:1.1;
+}
+.num-result .placeholder{font-size:1rem;font-weight:500;color:var(--muted)}
 
 /* ============ 选项列表 ============ */
 .items-header{display:flex;align-items:center;gap:10px;margin:18px 2px 10px}
@@ -382,7 +395,7 @@ nav#tabbar{
     <button id="backBtn" class="icon-btn hidden" aria-label="返回">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m7-7-7 7 7 7"/></svg>
     </button>
-    <div id="headerTitle">抽抽乐</div>
+    <div id="headerTitle">缘，妙不可言</div>
     <button id="newGroupBtn" class="icon-btn accent" aria-label="新建分类">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
     </button>
@@ -541,10 +554,25 @@ nav#tabbar{
       </div>
 
       <div class="about-card">
-        <div class="a-name">抽抽乐</div>
+        <div class="a-name">缘，妙不可言</div>
         全中文 · 无广告 · 无需联网 · 数据只存在本机<br>
         抽取引擎设计参考开源项目 RandomFlows（GPL-3.0）<br>
       </div>
+    </section>
+
+    <!-- ========== 随机数 ========== -->
+    <section id="view-number" class="view hidden">
+      <div class="num-row">
+        <label>最小数</label>
+        <input type="number" id="numMin" inputmode="numeric" value="1">
+      </div>
+      <div class="num-row">
+        <label>最大数</label>
+        <input type="number" id="numMax" inputmode="numeric" value="100">
+      </div>
+      <button id="numGenBtn" class="btn block" style="padding:14px;font-size:1rem">随机生成</button>
+      <div class="num-result" id="numResult"><span class="placeholder">点「随机生成」试试</span></div>
+      <div class="hint" style="text-align:center">支持负数；最小数可以大于最大数，会自动交换</div>
     </section>
   </main>
 
@@ -556,6 +584,10 @@ nav#tabbar{
     <button class="tab" data-view="history">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
       历史
+    </button>
+    <button class="tab" data-view="number">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h10M4 17h7M15 14l4 4m0-4-4 4"/></svg>
+      随机数
     </button>
     <button class="tab" data-view="settings">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
@@ -987,17 +1019,18 @@ nav#tabbar{
   }
 
   /* ================= 视图路由 ================= */
-  const views = ["home", "group", "history", "settings"];
+  const views = ["home", "group", "history", "number", "settings"];
   let currentGroupId = null;
   function show(view) {
     views.forEach((v) => $("#view-" + v).classList.toggle("hidden", v !== view));
     $$("#tabbar .tab").forEach((t) => t.classList.toggle("active", t.dataset.view === view));
-    const titles = { home: "抽抽乐", group: "", history: "历史记录", settings: "设置与皮肤" };
+    const titles = { home: "缘，妙不可言", group: "", history: "历史记录", settings: "设置与皮肤", number: "随机数" };
     $("#headerTitle").textContent = view === "group" ? (getGroup(currentGroupId) || {}).name || "抽取" : titles[view];
     $("#backBtn").classList.toggle("hidden", view !== "group");
     if (view === "home") renderHome();
     if (view === "group") renderGroup();
     if (view === "history") renderHistory();
+    if (view === "number") renderNumber();
     if (view === "settings") renderSettings();
   }
   function getGroup(id) { return state.groups.find((g) => g.id === id); }
@@ -1067,10 +1100,9 @@ nav#tabbar{
     }
     return entry.ready ? entry.img : null;
   }
-  // 把图片按裁剪参数画成圆形缩略图
-  function drawWheelThumb(ctx, img, crop, px, py, r) {
+  // 计算照片在转盘上的裁剪源区域：放大倍数 scale、中心偏移 ox/oy（-1~1）
+  function photoSourceRect(img, crop) {
     const iw = img.naturalWidth, ih = img.naturalHeight;
-    if (!iw || !ih) return;
     const base = Math.min(iw, ih);
     let srcSize = Math.min(base * (crop.scale || 1), Math.max(iw, ih));
     if (srcSize < 8) srcSize = 8;
@@ -1079,12 +1111,12 @@ nav#tabbar{
     let sx = ccx - srcSize / 2, sy = ccy - srcSize / 2;
     if (sx < 0) sx = 0; if (sx > iw - srcSize) sx = iw - srcSize;
     if (sy < 0) sy = 0; if (sy > ih - srcSize) sy = ih - srcSize;
-    ctx.save();
-    ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
-    ctx.drawImage(img, sx, sy, srcSize, srcSize, px - r, py - r, 2 * r, 2 * r);
-    ctx.restore();
-    ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2);
-    ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.stroke();
+    return { sx, sy, srcSize };
+  }
+  // 把照片（按裁剪参数）画进转盘外接正方形 [-R,-R,2R,2R]，配合扇形 clip 即可让照片铺满整个扇形
+  function drawSectorPhoto(ctx, img, crop, R) {
+    const { sx, sy, srcSize } = photoSourceRect(img, crop);
+    ctx.drawImage(img, sx, sy, srcSize, srcSize, -R, -R, 2 * R, 2 * R);
   }
 
   function drawWheel(g, highlightIdx = -1) {
@@ -1113,36 +1145,41 @@ nav#tabbar{
     // 权重决定扇区大小（更公平地体现权重）
     const weights = items.map((i) => Math.max(1, i.weight | 0));
     const totalW = weights.reduce((a, b) => a + b, 0);
-    let a = wheelAngle;
+    let localA = 0; // 扇区在转盘自身坐标系里的起始角（不含旋转），裁剪窗口以此为基准
     items.forEach((it, i) => {
       const sweep = (weights[i] / totalW) * Math.PI * 2;
       const isPickedOut = state.settings.noRepeat && it.picked;
-      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, a, a + sweep); ctx.closePath();
+      const ls = localA, le = localA + sweep;                 // 本地角度区间
+      const ss = ls + wheelAngle, se = le + wheelAngle;        // 屏幕角度区间
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, ss, se); ctx.closePath();
       let color = palette[i % palette.length];
       if (isPickedOut) color = "#555a66";
+      const img = (!isPickedOut && it.image) ? wheelImg(it.image) : null;
       if (i === highlightIdx) ctx.filter = "brightness(1.25)";
-      ctx.fillStyle = color; ctx.fill();
+      if (img) {
+        // 照片铺满整个扇形：旋转到转盘坐标系后画进外接正方形，再用本地角度的扇形裁剪
+        ctx.save();
+        ctx.translate(cx, cy); ctx.rotate(wheelAngle);
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, ls, le); ctx.closePath(); ctx.clip();
+        drawSectorPhoto(ctx, img, it.crop || DEFAULT_CROP, R);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = color; ctx.fill();
+      }
       if (i === highlightIdx) ctx.filter = "none";
       // 分隔线
       ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 2; ctx.stroke();
-      // 扇区中部画圆形配图（按用户设定的裁剪区域）
-      const midA = a + sweep / 2;
-      const tr = Math.min(R * 0.17, (sweep * R) / 2 - 4);
-      if (!isPickedOut && it.image && tr > 6) {
-        const img = wheelImg(it.image);
-        if (img) drawWheelThumb(ctx, img, it.crop || DEFAULT_CROP, cx + Math.cos(midA) * R * 0.62, cy + Math.sin(midA) * R * 0.62, tr);
-      }
       // 文字（沿半径方向，靠近边缘）
       ctx.save();
-      ctx.translate(cx, cy); ctx.rotate(a + sweep / 2);
+      ctx.translate(cx, cy); ctx.rotate(ss + sweep / 2);
       ctx.textAlign = "right"; ctx.textBaseline = "middle";
       ctx.fillStyle = "#fff";
-      ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 4;
+      ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = 5;
       const label = it.text.length > 6 ? it.text.slice(0, 6) + "…" : it.text;
       ctx.font = `700 ${Math.max(12, Math.min(17, 190 / items.length))}px sans-serif`;
       ctx.fillText((isPickedOut ? "✕ " : "") + label, R - 12, 0);
       ctx.restore();
-      a += sweep;
+      localA += sweep;
     });
   }
 
@@ -1194,6 +1231,18 @@ nav#tabbar{
   }
 
   /* ---- 翻牌模式 ---- */
+  // 翻牌正面：照片铺满整张卡片，按裁剪参数平移和缩放（与转盘同一套 crop）
+  function applyFlipImg(img, crop) {
+    const iw = img.naturalWidth, ih = img.naturalHeight, box = img.parentElement;
+    if (!iw || !ih || !box) return;
+    const bw = box.clientWidth, bh = box.clientHeight;
+    if (!bw || !bh) return;
+    const cover = Math.max(bw / iw, bh / ih);
+    const s = crop.scale || 1;
+    const overX = iw * cover * s - bw, overY = ih * cover * s - bh;
+    const tx = -(crop.ox || 0) * overX / 2, ty = -(crop.oy || 0) * overY / 2;
+    img.style.transform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${s})`;
+  }
   function flipDraw() {
     const g = getGroup(currentGroupId);
     if (!g || spinning) return;
@@ -1217,8 +1266,13 @@ nav#tabbar{
       $("#flipFrontText").textContent = target.text;
       const img = $("#flipFrontImg");
       const src = imgSrc(target.image);
-      if (src) { img.src = src; img.classList.remove("hidden"); }
-      else img.classList.add("hidden");
+      if (src) {
+        img.classList.remove("hidden");
+        const crop = target.crop || DEFAULT_CROP;
+        const apply = () => applyFlipImg(img, crop);
+        img.onload = apply;
+        if (img.src !== src) img.src = src; else apply();
+      } else { img.classList.add("hidden"); img.removeAttribute("src"); img.style.transform = ""; }
       card.classList.add("flipped");
       setTimeout(() => finishDraw(g, target), 550);
     }, 1500);
@@ -1339,12 +1393,24 @@ nav#tabbar{
     reader.readAsDataURL(file);
   }
 
-  /* ---- 转盘配图裁剪：点击转盘扇区后调整该选项图片在转盘上的显示区域 ---- */
-  let cropItem = null, cropImg = null, crop = { ...DEFAULT_CROP }, cropDrag = null;
+  /* ---- 转盘配图裁剪：扇形窗口固定，用户拖动/缩放照片来选择显示区域 ---- */
+  let cropItem = null, cropImg = null, crop = { ...DEFAULT_CROP }, cropDrag = null, cropWedge = { ls: 0, le: Math.PI / 3 };
   function openCropEditor(it) {
     if (!it || !it.image) { toast("该选项没有配图，可在选项里添加后再调整"); return; }
     cropItem = it;
     crop = { ...(it.crop || DEFAULT_CROP) };
+    // 该选项在转盘自身坐标系里的扇形区间（与 drawWheel 一致），作为固定的裁剪窗口形状
+    const g = getGroup(currentGroupId);
+    const enabled = g ? g.items.filter((i) => i.enabled) : [];
+    const weights = enabled.map((i) => Math.max(1, i.weight | 0));
+    const totalW = weights.reduce((a, b) => a + b, 0) || 1;
+    let acc = 0, found = false;
+    for (let i = 0; i < enabled.length; i++) {
+      const sw = (weights[i] / totalW) * Math.PI * 2;
+      if (enabled[i] === it) { cropWedge = { ls: acc, le: acc + sw }; found = true; break; }
+      acc += sw;
+    }
+    if (!found) cropWedge = { ls: 0, le: Math.PI * 2 / Math.max(1, enabled.length) };
     const src = imgSrc(it.image);
     const im = new Image();
     im.onload = () => { cropImg = im; $("#cropScale").value = crop.scale; renderCropCanvas(); };
@@ -1362,40 +1428,34 @@ nav#tabbar{
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size, size);
     if (!cropImg) return;
-    const iw = cropImg.naturalWidth, ih = cropImg.naturalHeight;
-    const fit = Math.min(size / iw, size / ih); // 整图按 contain 适配进画布
-    const dw = iw * fit, dh = ih * fit, dx = (size - dw) / 2, dy = (size - dh) / 2;
-    // 暗淡整图
-    ctx.globalAlpha = 0.38; ctx.drawImage(cropImg, dx, dy, dw, dh); ctx.globalAlpha = 1;
-    // 计算裁剪窗口（源坐标）
-    const base = Math.min(iw, ih);
-    let srcSize = Math.min(base * (crop.scale || 1), Math.max(iw, ih));
-    if (srcSize < 8) srcSize = 8;
-    let ccx = iw / 2 + (crop.ox || 0) * srcSize / 2;
-    let ccy = ih / 2 + (crop.oy || 0) * srcSize / 2;
-    let sx = ccx - srcSize / 2, sy = ccy - srcSize / 2;
-    if (sx < 0) sx = 0; if (sx > iw - srcSize) sx = iw - srcSize;
-    if (sy < 0) sy = 0; if (sy > ih - srcSize) sy = ih - srcSize;
-    // 圆形高亮区域
-    const cx = dx + (sx + srcSize / 2) * fit, cy = dy + (sy + srcSize / 2) * fit, r = (srcSize / 2) * fit;
+    const cx = size / 2, cy = size / 2, R = size / 2 - 10;
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent") || "#6c8cff";
+    // 1) 照片铺满转盘外接圆，按裁剪参数平移/缩放（与转盘上的映射完全一致）
     ctx.save();
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
-    ctx.drawImage(cropImg, dx, dy, dw, dh);
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
+    ctx.translate(cx, cy);
+    drawSectorPhoto(ctx, cropImg, crop, R);
     ctx.restore();
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.lineWidth = 2.5; ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent") || "#6c8cff"; ctx.stroke();
-    // 记录映射供拖动用
-    canvas._fit = { dx, dy, fit, iw, ih, srcSize, sx, sy };
+    // 2) 暗淡扇形窗口以外的区域，让固定窗口里的照片保持清晰
+    ctx.save();
+    ctx.fillStyle = "rgba(0,0,0,.55)";
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, cropWedge.ls, cropWedge.le); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    // 3) 转盘外圆 + 扇形窗口边框
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.strokeStyle = "rgba(255,255,255,.3)"; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, cropWedge.ls, cropWedge.le); ctx.closePath();
+    ctx.strokeStyle = accent; ctx.lineWidth = 2.5; ctx.stroke();
+    canvas._R = R;
   }
-  function cropPointerToOffset(clientX, clientY) {
-    const canvas = $("#cropCanvas"); const rect = canvas.getBoundingClientRect();
-    const f = canvas._fit; if (!f) return null;
-    let ccx = (clientX - rect.left - f.dx) / f.fit; // 源坐标
-    let ccy = (clientY - rect.top - f.dy) / f.fit;
-    ccx = Math.min(f.iw, Math.max(0, ccx)); ccy = Math.min(f.ih, Math.max(0, ccy));
-    const ox = (ccx - f.iw / 2) / (f.srcSize / 2);
-    const oy = (ccy - f.ih / 2) / (f.srcSize / 2);
-    return { ox: Math.min(1, Math.max(-1, ox)), oy: Math.min(1, Math.max(-1, oy)) };
+  // 拖动照片：照片在转盘外接圆上映射，1 像素位移 ≈ 1/R 的归一化偏移
+  function onCropPointerMove(clientX, clientY) {
+    if (!cropDrag) return;
+    const R = $("#cropCanvas")._R; if (!R) return;
+    crop.ox = Math.min(1, Math.max(-1, cropDrag.ox + (clientX - cropDrag.x) / R));
+    crop.oy = Math.min(1, Math.max(-1, cropDrag.oy + (clientY - cropDrag.y) / R));
+    renderCropCanvas();
   }
 
   /* ---- 批量导入 ---- */
@@ -1487,6 +1547,20 @@ nav#tabbar{
       </div>`;
     });
     wrap.innerHTML = html;
+  }
+
+  /* ================= 随机数 ================= */
+  function renderNumber() {
+    // 进入页面时保留上次输入；首次无结果时显示占位
+    if (!$("#numResult").textContent.trim()) $("#numResult").innerHTML = '<span class="placeholder">点「随机生成」试试</span>';
+  }
+  function generateNumber() {
+    let a = parseInt($("#numMin").value, 10); let b = parseInt($("#numMax").value, 10);
+    if (!isFinite(a) || !isFinite(b)) { toast("请输入有效的数字"); return; }
+    if (a > b) { const t = a; a = b; b = t; } // 自动交换
+    const r = a + Math.floor(Math.random() * (b - a + 1));
+    $("#numResult").textContent = String(r);
+    vibrate(20); tickSound();
   }
 
   /* ================= 设置与皮肤 ================= */
@@ -1654,11 +1728,10 @@ nav#tabbar{
     $("#cropScale").addEventListener("input", (e) => { crop.scale = Math.min(4, Math.max(1, parseFloat(e.target.value) || 1)); renderCropCanvas(); });
     (() => {
       const canvas = $("#cropCanvas");
-      const start = (x, y) => { cropDrag = { x, y }; };
-      const move = (x, y) => { if (!cropDrag) return; const o = cropPointerToOffset(x, y); if (o) { crop.ox = o.ox; crop.oy = o.oy; renderCropCanvas(); } };
+      const start = (x, y) => { cropDrag = { x, y, ox: crop.ox, oy: crop.oy }; };
       const end = () => { cropDrag = null; };
       canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); start(e.clientX, e.clientY); });
-      canvas.addEventListener("pointermove", (e) => move(e.clientX, e.clientY));
+      canvas.addEventListener("pointermove", (e) => onCropPointerMove(e.clientX, e.clientY));
       canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end);
     })();
     // 批量导入
@@ -1691,6 +1764,10 @@ nav#tabbar{
     $("#clearHistoryBtn").addEventListener("click", () => {
       if (confirm("清空全部历史记录？")) { state.history = []; storage.save(); renderHistory(); toast("历史已清空"); }
     });
+    // 随机数
+    $("#numGenBtn").addEventListener("click", generateNumber);
+    $("#numMin").addEventListener("keydown", (e) => { if (e.key === "Enter") generateNumber(); });
+    $("#numMax").addEventListener("keydown", (e) => { if (e.key === "Enter") generateNumber(); });
     // 设置
     $$("#view-settings [data-theme-opt]").forEach((b) => b.addEventListener("click", () => {
       state.settings.theme = b.dataset.themeOpt; storage.save(); applySkin(); renderSettings();
