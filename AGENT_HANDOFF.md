@@ -2,13 +2,14 @@
 
 > 给接手继续更新的 agent 看。这里记录**设计过程、决策原因、踩过的坑和完整更新流程**，不只是最终代码说明。
 > 最后更新：2026-12-20，对应版本 **1.0.4 / versionCode 6**，Release：https://github.com/Cyt1315625487/Yuan/releases/tag/v1.0.4
+> 远端 main 已包含本交接文档（发布提交之后的补充提交，SHA 请以 API 查询为准）。
 
 ---
 
 ## 0. 接手前必读（5 条）
 
 1. **页面源码只有一份**：仓库根目录 `index.html`（单文件，内联 CSS/JS）。改功能只改它，构建时复制进 APK；不要改 `android/app/src/main/assets/` 里的副本（没有这个副本）。
-2. **本机 git 状态不可信**：本地 HEAD 曾是旧的 `c1d1858`（1.0.2），远端 main 是 `46999c6`（1.0.4）；工作区文件本身与远端一致，但索引/HEAD 落后。网络恢复后执行 `git fetch origin && git reset --mixed origin/main` 对齐（不会动工作区文件）。**不要基于当前本地 HEAD 直接 commit/push**，否则会回退远端。日常发布用 `tools/publish.js`（走 GitHub API，绕开 git push 502）。
+2. **本机 git 状态不可信**：本地 HEAD 曾是旧的 `c1d1858`（1.0.2），远端 main 已包含 1.0.4 发布及本交接文档；工作区文件本身与远端一致，但索引/HEAD 落后。网络恢复后执行 `git fetch origin && git reset --mixed origin/main` 对齐（不会动工作区文件）。**不要基于当前本地 HEAD 直接 commit/push**，否则会回退远端。日常发布用 `tools/publish.js`（走 GitHub API，绕开 git push 502）。
 3. **每次更新必须升版本号**：`android/app/build.gradle` 的 `versionCode +1`、`versionName +0.0.1`，并在 `CHANGELOG.md` 增加 `## X.Y.Z （日期）` 段落；Release 正文由 workflow 自动从该段落提取。
 4. **APK 固定叫 `dist/Yuan.apk`**，不放版本号；应用名固定「缘，妙不可言」，仓库名 `Yuan`（GitHub 不支持中文仓库名）。
 5. **鸿蒙适配已被用户明确取消**：不要创建 `harmony/` 工程。HarmonyOS ≤4 可直接装 APK；NEXT/5/6 不支持 APK，需华为签名 + 应用市场上架或注册 UDID 的调试侧载（详见第 11 节）。
@@ -191,6 +192,7 @@ node tests/browser.test.js        # 截图输出到 tests/shots/
 - 浏览器测试用无头 Edge + CDP，合成 PointerEvent 验证手势（含偏心双指缩放的中点不变量），并检查数字框计算样式与颜色。
 - 测试配图是 900×1200 六色格子；黄色圆形“脸”在左上角，用来验证放大目标是否对准。重新生成方法：`pip install opencv-python-headless`，用 cv2 画格子 + 黄色圆/眼睛/嘴，JPEG 质量 88。
 - **未在真机或模拟器验证**（本机内存不足跑不动模拟器）；手势只做了 CDP 合成事件验证，真机上务必手测一次。
+- 浏览器测试会在 `tests/profile104/` 生成约 200MB 的 Edge 临时配置（已 gitignore），跑完可直接删除；截图在 `tests/shots/`（已 gitignore）。
 
 ---
 
