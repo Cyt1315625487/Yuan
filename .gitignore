@@ -13,3 +13,9 @@ android/keystore/
 # 打包出的 APK 统一放这里
 *.apk
 !dist/*.apk
+
+# 交接测试的运行产物（脚本和样例图片本身会提交）
+tests/shots/
+tests/profile*/
+tests/*.log
+tools/*.token
