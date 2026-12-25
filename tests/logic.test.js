@@ -31,6 +31,9 @@ const ctx = {
 };
 ctx.window.indexedDB = undefined;
 vm.createContext(ctx);
+for (const file of ["crop.js", "physics.js"]) {
+  vm.runInContext(fs.readFileSync(path.join(path.dirname(process.argv[2]), "web", file), "utf8"), ctx, { filename: file });
+}
 vm.runInContext(instrumented, ctx, { filename: "app.js" });
 const t = ctx.__t;
 

@@ -1,4 +1,4 @@
-// 1.0.5 浏览器端验证：裁剪手势、分类长按、翻牌、抽球、数字框与备份
+// 1.0.6 浏览器端验证：裁剪手势、分类长按、翻牌、抽球、数字框与备份
 const { spawn } = require("child_process");
 const fs = require("fs");
 const http = require("http");
@@ -8,7 +8,13 @@ const OUT = path.join(__dirname, "shots");
 fs.mkdirSync(OUT, { recursive: true });
 const EDGE = ["C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe"].find((p) => fs.existsSync(p));
 const PORT = 8791, DBG = 9337, URL_ = `http://localhost:${PORT}/`;
-const server = http.createServer((req, res) => { const f = path.join(ROOT, decodeURIComponent(req.url.split("?")[0]) === "/" ? "index.html" : decodeURIComponent(req.url.split("?")[0])); if (!fs.existsSync(f)) { res.writeHead(404); return res.end("nf"); } res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); fs.createReadStream(f).pipe(res); });
+const server = http.createServer((req, res) => {
+  const route = req.url.split("?")[0];
+  const file = route === "/" ? "index.html" : route.slice(1);
+  if (!["index.html", "web/crop.js", "web/physics.js"].includes(file)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { "Content-Type": (file.endsWith("js") ? "text/javascript" : "text/html") + "; charset=utf-8", "Cache-Control": "no-store" });
+  fs.createReadStream(path.join(ROOT, file)).pipe(res);
+});
 const PHOTO = "data:image/jpeg;base64," + fs.readFileSync(path.join(__dirname, "photo900x1200.jpg")).toString("base64");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const near = (a, b, eps) => Math.abs(a - b) < (eps || 1e-6);
@@ -195,7 +201,7 @@ const item = (id, text, image, extra) => Object.assign({ id, text, image, weight
     await openGroup(); await shot("11-wheel-light");
     await clickSector(); await sleep(500); await shot("12-crop-light"); await click("#cropCancel");
     await tab("settings"); await click("[data-theme-opt=dark]"); await sleep(300); await tab("home"); await shot("13-home-dark");
-    check("关于卡片显示版本号", (await ev(`document.querySelector('#appVersion').textContent`)) === "版本 1.0.5", await ev(`document.querySelector('#appVersion').textContent`));
+    check("关于卡片显示版本号", (await ev(`document.querySelector('#appVersion').textContent`)) === "版本 1.0.6", await ev(`document.querySelector('#appVersion').textContent`));
     check("首页分类卡片带彩色图标", (await ev(`document.querySelectorAll('.group-card .g-icon').length`)) === 1);
     check("底部标签有胶囊高亮", (await ev(`document.querySelectorAll('#tabbar .tab .ic').length`)) === 4);
 
@@ -228,6 +234,42 @@ const item = (id, text, image, extra) => Object.assign({ id, text, image, weight
     await sleep(1200);
     const ic = JSON.parse(await ev(`localStorage.getItem('chouchoule_v1')`)).groups[0].items[0].crop;
     check("导入备份时限制缩放上限和偏移", ic.scale === 8 && ic.ox === 5 && ic.oy === -8, ic);
+
+    // 分类整理、配图引用与历史分布。独立构造种子，不依赖前一节的状态。
+    {
+      const seed = mkState([item('food','火锅',PHOTO,{picked:true,weight:4}),item('other','面条','')]);
+      seed.groups.push({ id:'g2', name:'晚餐', color:'#4fd1c5', items:[item('dinner','火锅','')] });
+      seed.history = ['food','food','other','dinner'].map((id,i)=>({id:'h'+i,itemId:id,text:i===2?'面条':'火锅',groupName:i===3?'晚餐':'测试',ts:Date.now()-i*1000}));
+      await load(seed);
+      const groups = () => ev(`JSON.parse(localStorage.chouchoule_v1).groups`);
+      await click('#manageGroupsBtn'); await sleep(400);
+      await click('#manageList [data-duplicate]'); await sleep(150);
+      const [original,copy] = await groups();
+      check('复制分类生成新 ID 并重置抽取状态',original.id!==copy.id && original.items[0].id!==copy.items[0].id && !copy.items[0].picked && copy.items[0].weight===4);
+      check('副本复用已保存配图',original.items[0].image.startsWith('idb:') && copy.items[0].image===original.items[0].image);
+      await shot('manage-groups');
+      await ev(`(() => {const grip=document.querySelector('#manageList .sort-grip'), box=grip.getBoundingClientRect(), step=grip.closest('.manage-row').nextElementSibling.getBoundingClientRect().top-grip.closest('.manage-row').getBoundingClientRect().top; for(const t of ['pointerdown','pointermove','pointerup']) grip.dispatchEvent(new PointerEvent(t,{pointerId:1,isPrimary:true,bubbles:true,clientY:box.top+22+(t==='pointerdown'?0:step)}));})()`);
+      check('拖动分类改变顺序并持久化',(await groups())[0].id===copy.id);
+      await click('#manageDone'); await openGroup(); await click('#itemsList [data-edit-item]'); await click('#imgClearBtn'); await click('#itemSave'); await sleep(250);
+      await ev('location.reload()'); await sleep(1200);
+      await click('.group-card[data-open=g]'); await sleep(350);
+      check('更换副本图片不影响原分类的配图',await ev(`document.querySelector('[data-crop-item=food]').style.backgroundImage.includes('data:image')`));
+      await tab('home'); await click('#manageGroupsBtn'); await sleep(350);
+      await ev(`window.savedManageConfirm=window.confirm;window.manageCalls=0;window.confirm=()=>{window.manageCalls++;return false}`);
+      await click('#manageAll'); await click('#manageDelete');
+      check('批量删除至少保留一个分类',(await groups()).length===3 && await ev('window.manageCalls===0'));
+      await click('#manageList .manage-row:nth-child(2) input'); await click('#manageDelete');
+      check('取消批量删除不改数据',(await groups()).length===3 && await ev('window.manageCalls===1'));
+      await ev('window.confirm=()=>true'); await click('#manageDelete'); await click('#manageDone');
+      check('确认批量删除仅保留未勾选分类',(await groups()).length===1 && (await groups())[0].id==='g');
+      await tab('history');
+      check('历史分布按分类区分同名结果，已删分类数据保留',await ev(`document.querySelectorAll('#statsBars .stats-line').length===3 && statsBars.textContent.includes('50.0%') && document.querySelectorAll('.history-item').length===4`));
+      await ev(`historyFilter.selectedIndex=1;historyFilter.dispatchEvent(new Event('change'))`);
+      check('筛选分类后统计次数与实际频率同步变化',await ev(`statsSummary.textContent.includes('3 次抽取') && statsBars.textContent.includes('66.7%') && document.querySelectorAll('.history-item').length===3`));
+      await shot('history-stats');
+      await click('#clearHistoryBtn'); await ev('window.confirm=window.savedManageConfirm');
+      check('清空历史后无残留统计',await ev(`historyStats.classList.contains('hidden') && !historyEmpty.classList.contains('hidden') && !statsBars.textContent`));
+    }
 
     check("全程无脚本报错", errors.length === 0, errors.join(" | "));
     console.log(`\n${pass} passed, ${fail} failed`); console.log("screenshots:", OUT);

@@ -12,7 +12,8 @@
 
 ## 特点
 
-- **分类管理**：点按分类进入抽取，长按 550 毫秒可改名、换色或删除。右上角加号只用于新建分类。
+- **分类管理**：点按抽取，长按设置；进入「管理分类」可拖动排序、复制分类或批量删除。复制保留配图和权重，重置已抽标记。
+- **历史统计**：按抽取时的分类名和结果文字汇总最近 500 条记录。分类改名后旧记录仍保留原名，同名分类合并统计。实际频率不等于下次概率。
 - **抽球机**：每份权重对应一颗球，下拉红色拉杆或点按钮抽取。超过 300 颗时画面按比例抽样，抽取仍使用完整奖池。
 
 - **不联网**：应用没有申请任何权限，安装时不会询问任何授权，运行时也无法访问网络
@@ -31,12 +32,14 @@
 ```bash
 cd android
 ./gradlew assembleDebug        # 独立 .preview 包名，可与正式版并存，数据互不共享
-./gradlew assembleRelease      # 正式发布前须核对签名；缺少密钥时会退回调试签名
+./gradlew assembleRelease      # 缺少正式密钥时只生成未签名 APK
 ```
 
 产物在 `android/app/build/outputs/apk/release/`。发布正式版需要把签名密钥放在 `android/keystore/`（见 `android/app/build.gradle`），密钥不要提交到仓库。
 
-页面源码是仓库根目录的 `index.html`，修改后重新构建即可打进 APK，也可以直接用浏览器打开预览。
+页面入口是 `index.html`，请保留同级 `web/` 目录，其中 `crop.js` 负责配图取景，`physics.js` 负责球体运动与碰撞。直接用浏览器打开入口即可预览；在仓库根目录运行 `node tests/logic.test.js index.html` 和 `node tests/browser.test.js`（Windows、Edge、Node 24）可回归验证。
+
+1.0.5 起正式签名证书 SHA-256：`604f3a8179f5208e9c3e58ac7175b44bbd6547ffc44ce91de4065bfeedeb4294`。维护者应将密钥和口令分别离线备份，发布前通过 `apksigner verify --print-certs` 核对此值。
 
 ## 致谢
 

@@ -457,6 +457,53 @@ nav#tabbar{
 .crop-controls{display:flex;align-items:center;gap:12px;font-size:.85rem;color:var(--muted)}
 .crop-controls input[type=range]{flex:1;accent-color:var(--accent)}
 .crop-zoom{min-width:46px;text-align:center;font-size:.78rem;font-weight:700;color:var(--text);background:var(--surface-2);border-radius:8px;padding:3px 6px;font-variant-numeric:tabular-nums}
+
+/* 分类整理与历史分布 */
+#manageGroupsBtn,#manageDone,#manageAll{color:var(--accent);font-size:.84rem;font-weight:700;padding:9px 12px;border-radius:14px;background:color-mix(in srgb,var(--accent) 10%,transparent)}
+#manageGroupsBtn{display:inline-flex;gap:6px;align-items:center}
+#manageOverlay .sheet{display:flex;flex-direction:column;overflow:hidden;padding-inline:16px}
+.manage-bar,.stats-head,.stats-line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.manage-bar h3{margin:0 0 3px}
+.manage-bar button{flex:none}
+#manageList{overflow:auto;overscroll-behavior:contain;margin:14px 0;min-height:68px;padding:2px 0;user-select:none;-webkit-user-select:none}
+.manage-row{display:flex;align-items:center;gap:6px;padding:0 6px 0 12px;height:64px;background:var(--surface-2);border:1px solid var(--border);border-radius:16px;position:relative}
+.manage-row+.manage-row{margin-top:8px}
+.manage-row.is-dragging{z-index:2;box-shadow:var(--shadow);border-color:var(--accent);background:var(--surface)}
+.manage-row label{display:flex;align-items:center;min-width:0;flex:1;gap:10px;height:100%;cursor:pointer}
+.manage-row input{width:19px;height:19px;accent-color:var(--accent);flex:none}
+.manage-row label span{min-width:0;display:grid;gap:3px}
+.manage-row strong,.stats-line span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.86rem}
+.manage-row small{font-size:.72rem;color:var(--muted)}
+.manage-row small::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--group-color);margin-right:5px}
+.manage-row button{width:44px;height:44px;font-size:.8rem;font-weight:600;color:var(--accent);border-radius:12px}
+.manage-row .sort-grip{touch-action:none;cursor:grab;display:grid;place-items:center;color:var(--muted)}
+#manageDelete{padding:12px 18px;font-size:.86rem}
+#manageDelete:disabled{opacity:.45;box-shadow:none}
+#historyStats{border:1px solid var(--border);border-radius:20px;padding:16px;box-shadow:var(--shadow-sm);background:var(--surface);background:linear-gradient(140deg,color-mix(in srgb,var(--accent) 12%,var(--surface)),var(--surface) 60%)}
+.stats-head h3{font-size:1rem;flex:none}
+#historyFilter{max-width:56%;min-width:0;border-radius:12px;border:1px solid var(--border);background:var(--surface-2);font-size:.82rem;padding:9px 10px;text-overflow:ellipsis}
+#statsSummary{font-size:.8rem;color:var(--muted);margin:14px 0 4px}
+#statsSummary strong{font-size:1.32rem;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums}
+#statsBars{max-height:246px;overflow:auto;padding-right:4px;margin:8px 0 12px}
+.stats-line{margin:10px 0 7px}
+.stats-line b{font-size:.76rem;flex:none;font-variant-numeric:tabular-nums}
+.stats-track{background:var(--surface-2);height:7px;border-radius:20px;overflow:hidden}
+.stats-track i{display:block;height:100%;border-radius:inherit;min-width:2px}
+/* 分类卡片：可抽数量与配图状态 */
+.cards-grid{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:14px}
+.group-card{background-color:var(--surface);border-radius:23px;padding:17px 14px;gap:9px;isolation:isolate}
+.group-card::before{height:100px;width:100px;inset:-48px -24px auto auto;border-radius:50%;opacity:.14;z-index:-1}
+.group-card .g-count{top:19px;right:12px;font-size:.75rem;color:var(--text);font-variant-numeric:tabular-nums}
+.group-card .g-icon{border-radius:14px;background-color:var(--card-color);transform:rotate(-6deg)}
+.group-card .g-name{font-size:1.08rem;line-height:1.4}
+.group-card .g-meta{margin-top:auto;line-height:1.5}
+.group-card .g-meter{display:block;width:100%;height:4px;border-radius:5px;overflow:hidden;background:var(--border)}
+.g-meter i{display:block;height:100%;border-radius:inherit;background:var(--card-color)}
+.mode-switch{flex-wrap:wrap}.mode-switch .mode-btn{padding:10px 14px}
+@media(max-width:360px){.mode-switch .mode-btn{padding:9px}.cards-grid{gap:10px}.group-card{padding:14px 10px}}
+@media(prefers-reduced-motion:no-preference){.group-card{animation:cardEnter .28s ease-out backwards} @keyframes cardEnter{from{opacity:0;transform:translateY(7px)}}}
+@media(hover:hover){.group-card:hover{box-shadow:var(--shadow);transform:translateY(-2px)}}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -476,6 +523,7 @@ nav#tabbar{
     <section id="view-home" class="view">
       <div class="section-head">
         <h2>我的分类</h2>
+        <button id="manageGroupsBtn" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M4 12h8M4 18h6M18 6v12m-4-4 4 4 4-4"/></svg>管理分类</button>
       </div>
       <div id="cardsGrid" class="cards-grid"></div>
       <div id="homeEmpty" class="empty hidden">
@@ -549,12 +597,18 @@ nav#tabbar{
 
     <!-- ========== 历史 ========== -->
     <section id="view-history" class="view hidden">
+      <section id="historyStats" class="hidden">
+        <div class="stats-head"><h3>抽取分布</h3><select id="historyFilter" aria-label="按抽取时的分类名筛选"></select></div>
+        <div id="statsSummary" aria-live="polite"></div>
+        <div id="statsBars"></div>
+        <p class="hint">按抽取时的分类名和结果文字汇总最近 500 条记录。实际频率不代表下次抽中概率。</p>
+      </section>
       <div id="historyList"></div>
       <div id="historyEmpty" class="empty hidden">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
         <p>还没有抽取记录。每次抽取的结果都会自动保存在这里。</p>
       </div>
-      <button id="clearHistoryBtn" class="btn ghost block" style="margin-top:10px">清空历史</button>
+      <button id="clearHistoryBtn" class="btn ghost block" style="margin-top:10px">清空全部历史</button>
     </section>
 
     <!-- ========== 设置与皮肤 ========== -->
@@ -780,6 +834,20 @@ nav#tabbar{
 </div>
 
 <!-- ========== 分类编辑弹层 ========== -->
+<div id="manageOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="manageTitle">
+  <div class="sheet">
+    <div class="manage-bar">
+      <div><h3 id="manageTitle">管理分类</h3><p class="hint">拖动右侧手柄排序，勾选后批量删除</p></div>
+      <button id="manageDone">完成</button>
+    </div>
+    <div id="manageList"></div>
+    <div class="manage-bar">
+      <button id="manageAll">全选</button>
+      <button id="manageDelete" class="btn danger" disabled>删除已选</button>
+    </div>
+  </div>
+</div>
+
 <div id="groupEditorOverlay" class="overlay hidden">
   <div class="sheet">
     <div class="sheet-handle"></div>
@@ -804,6 +872,8 @@ nav#tabbar{
 <input type="file" id="importFileInput" accept="application/json,.json" class="file-input">
 <div id="toast"></div>
 
+<script src="web/crop.js"></script>
+<script src="web/physics.js"></script>
 <script>
 /* 抽抽乐 ChouChouLe — 核心逻辑
  * 抽取引擎参考 RandomFlows (GPL-3.0) Roller.kt 的加权抽取与不重复标记思路重写。
@@ -854,33 +924,13 @@ nav#tabbar{
     { id: "diagonal", name: "斜纹", css: "repeating-linear-gradient(45deg, rgba(255,255,255,.10) 0 6px, transparent 6px 16px)", size: "auto" },
   ];
 
-  const APP_VERSION = "1.0.5";
+  const APP_VERSION = "1.0.6";
   /* 配图裁剪参数（转盘与翻牌共用一套）
    * scale：放大倍数。1 = 整张图片完整放进裁剪舞台，最大 CROP_MAX
    * ox / oy：固定窗口中心相对图片中心的偏移，以「舞台边长的一半」为单位，与放大倍数无关
    * 实际取景范围由 cropSourceRect() 按窗口宽高比计算，并自动限制在图片以内
    */
-  const CROP_MAX = 8, CROP_MIN_SAFE = 0.12;
-  // 相对旧版 1× 的比例：缩至刚好覆盖窗口，极窄图仍以 1× 为下限。
-  const cropMinScale = (iw, ih, win) => Math.max(win.w / iw, win.h / ih) / cropFit(iw, ih, win);
-  const DEFAULT_CROP = { scale: 1, ox: 0, oy: 0 };
-  const WHEEL_WIN = { w: 0.6, h: 0.6 };   // 转盘：转盘外接正方形，边长为舞台的 60%
-  const FLIP_WIN = { w: 0.54, h: 0.72 };  // 翻牌：卡片，3:4
-  const clampNum = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-  // 图片在舞台上 scale=1 时的显示比例（舞台单位 / 图片像素）：尽量整张放进舞台，同时必须能盖住窗口
-  const cropFit = (iw, ih, win) => Math.max(Math.min(1 / iw, 1 / ih), Math.max(win.w / iw, win.h / ih));
-  // 偏移量上限：保证图片始终盖满窗口
-  const cropBounds = (iw, ih, scale, win) => { const f = cropFit(iw, ih, win) * scale; return { ox: Math.max(0, iw * f - win.w), oy: Math.max(0, ih * f - win.h) }; };
-  // 由裁剪参数求出图片上的取景区域。舞台边长记为 1、中心在 0.5
-  function cropSourceRect(iw, ih, crop, win) {
-    const c = crop || DEFAULT_CROP;
-    const scale = clampNum(+c.scale || 1, cropMinScale(iw, ih, win), CROP_MAX);
-    const b = cropBounds(iw, ih, scale, win);
-    const ox = clampNum(+c.ox || 0, -b.ox, b.ox), oy = clampNum(+c.oy || 0, -b.oy, b.oy);
-    const f = cropFit(iw, ih, win) * scale;          // 舞台单位 / 图片像素
-    const icx = 0.5 - ox / 2, icy = 0.5 - oy / 2;    // 图片中心在舞台上的位置
-    return { sx: (0.5 - win.w / 2 - icx) / f + iw / 2, sy: (0.5 - win.h / 2 - icy) / f + ih / 2, sw: win.w / f, sh: win.h / f, ox, oy, f, icx, icy };
-  }
+  const { CROP_MAX, CROP_MIN_SAFE, cropMinScale, DEFAULT_CROP, WHEEL_WIN, FLIP_WIN, clampNum, cropFit, cropBounds, cropSourceRect } = YuanCrop;
 
   function defaultState() {
     const g1 = uid();
@@ -1079,6 +1129,7 @@ nav#tabbar{
     const pat = PRESET_BACKGROUNDS.find((p) => p.id === s.bgPattern) || PRESET_BACKGROUNDS[0];
     document.body.style.backgroundImage = pat.css || "";
     document.body.style.backgroundSize = pat.size || "";
+    if (wheelLayer) invalidateWheel();
     if (bridge) bridge.setTheme(dark); // App 内同步状态栏颜色
   }
   function lighten(hex, amt) {
@@ -1142,6 +1193,7 @@ nav#tabbar{
   function show(view) {
     if (spinning) return;
     if (view !== "group") { lastFlipItem = null; $("#flipCard").classList.remove("flipped"); } // 离开分类页后，翻牌卡片不再对应任何选项
+    if (view !== "group") releaseWheel();
     views.forEach((v) => $("#view-" + v).classList.toggle("hidden", v !== view));
     $$("#tabbar .tab").forEach((t) => t.classList.toggle("active", t.dataset.view === view));
     const titles = { home: "缘，妙不可言", group: "", history: "历史记录", settings: "设置与皮肤", number: "随机数" };
@@ -1166,13 +1218,14 @@ nav#tabbar{
     }
     empty.classList.add("hidden");
     grid.innerHTML = state.groups.map((g) => {
-      const n = g.items.length;
+      const n = g.items.length, ready = availableItems(g).length;
       const imgCount = g.items.filter((i) => i.image).length;
       return `<button class="group-card" style="--card-color:${esc(g.color)}" data-open="${esc(g.id)}">
-        <span class="g-count">${n} 个选项</span>
+        <span class="g-count">${ready}/${n} 可抽</span>
         <span class="g-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2" fill="#fff"/><circle cx="15" cy="9" r="1.2" fill="#fff"/><circle cx="9" cy="15" r="1.2" fill="#fff"/><circle cx="15" cy="15" r="1.2" fill="#fff"/></svg></span>
         <span class="g-name">${esc(g.name)}</span>
-        <span class="g-meta">${imgCount ? imgCount + " 个已配图 · " : ""}点按抽取 · 长按设置</span>
+        <span class="g-meta">${imgCount ? imgCount + " 个已配图 · " : ""}长按设置</span>
+        <span class="g-meter" aria-hidden="true"><i style="width:${n ? ready * 100 / n : 0}%"></i></span>
       </button>`;
     }).join("");
   }
@@ -1196,7 +1249,8 @@ nav#tabbar{
     $("#bigSpinBtn").textContent = flip ? "翻 牌" : ball ? "抽一颗球" : "开始抽取";
     renderItemsList(g);
     if (state.settings.mode === "wheel") drawWheel(g);
-    if (ball) renderBalls(g);
+    else if (wheelLayer || wheelRefresh) releaseWheel();
+    if (ball && !spinning) renderBalls(g);
     updateSpinAvailability(g);
   }
   function updateSpinAvailability(g) {
@@ -1210,9 +1264,26 @@ nav#tabbar{
 
   /* ---- Canvas 转盘 ---- */
   // 转盘用到的图片对象缓存：第一次画时懒加载，加载完成自动重绘。
-  // 配图原图最大 1080px，而转盘旋转时每帧都要重画，所以先缩到不超过 WHEEL_IMG_PX 再用
+  // 限制解码缓存分辨率；切换分类、删除或替换图片时释放不再使用的位图。
   const WHEEL_IMG_PX = 640;
   const wheelImgs = new Map();
+  let wheelLayer = null, wheelRefresh = 0;
+  function releaseWheel() {
+    wheelLayer = null;
+    wheelImgs.clear();
+    if (wheelRefresh) cancelAnimationFrame(wheelRefresh);
+    wheelRefresh = 0;
+  }
+  function invalidateWheel() {
+    wheelLayer = null;
+    // 成批加载的配图只合并重绘一次；旋转中由下一帧接管。
+    if (!spinning && !wheelRefresh && state.settings.mode === "wheel" && !$("#view-group").classList.contains("hidden")) {
+      wheelRefresh = requestAnimationFrame(() => {
+        wheelRefresh = 0;
+        if (!wheelLayer && !spinning && state.settings.mode === "wheel" && !$("#view-group").classList.contains("hidden")) drawWheel(getGroup(currentGroupId));
+      });
+    }
+  }
   function wheelImg(ref) {
     const src = imgSrc(ref);
     if (!src) return null;
@@ -1222,6 +1293,7 @@ nav#tabbar{
       wheelImgs.set(src, entry);
       const im = new Image();
       im.onload = () => {
+        if (wheelImgs.get(src) !== entry) return;
         const k = Math.min(1, WHEEL_IMG_PX / Math.max(im.width, im.height, 1));
         if (k < 1) {
           const c = document.createElement("canvas");
@@ -1230,7 +1302,7 @@ nav#tabbar{
           entry.img = c;
         } else entry.img = im;
         entry.ready = true;
-        if (!spinning && !$("#view-group").classList.contains("hidden") && state.settings.mode === "wheel") drawWheel(getGroup(currentGroupId));
+        if (state.settings.mode === "wheel") invalidateWheel();
         if (resultItem && !$("#resultOverlay").classList.contains("hidden")) paintResult();
       };
       im.onerror = () => { entry.ready = false; };
@@ -1244,6 +1316,20 @@ nav#tabbar{
     ctx.drawImage(img, r.sx, r.sy, r.sw, r.sh, -R, -R, 2 * R, 2 * R);
   }
 
+  // 所有非动画调用（选项、裁剪、权重、已抽标记、配色、尺寸变化）重建静态层。
+  // 旋转帧只在可见画布上转动整张位图，不重新排版或枚举选项。
+  function rotateWheel(g) {
+    const canvas = $("#wheelCanvas");
+    if (!wheelLayer || wheelLayer.group !== g || wheelLayer.dpr !== (window.devicePixelRatio || 1)
+        || wheelLayer.size !== (canvas.clientWidth || 320)) return drawWheel(g);
+    const ctx = canvas.getContext("2d"), px = canvas.width;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, px, px);
+    ctx.translate(px / 2, px / 2);
+    // 保留原有 wheelAngle 的顺时针定义，命中检测仍按屏幕角减 wheelAngle。
+    if (!wheelLayer.empty) ctx.rotate(wheelAngle);
+    ctx.drawImage(wheelLayer.bitmap, -px / 2, -px / 2);
+  }
   function drawWheel(g, highlightIdx = -1) {
     const canvas = $("#wheelCanvas");
     const dpr = window.devicePixelRatio || 1;
@@ -1251,12 +1337,16 @@ nav#tabbar{
     // 画布尺寸只在变化时重设：重设会清空并重新分配缓冲区，旋转动画每帧都做会掉帧
     const px = Math.round(size * dpr);
     if (canvas.width !== px || canvas.height !== px) { canvas.width = px; canvas.height = px; }
-    const ctx = canvas.getContext("2d");
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const bitmap = wheelLayer ? wheelLayer.bitmap : document.createElement("canvas");
+    if (bitmap.width !== px || bitmap.height !== px) { bitmap.width = px; bitmap.height = px; }
+    const ctx = bitmap.getContext("2d");
+    ctx.setTransform(px / size, 0, 0, px / size, 0, 0);
     const cx = size / 2, cy = size / 2, R = size / 2 - 2;
     ctx.clearRect(0, 0, size, size);
-
     const items = g ? g.items.filter((i) => i.enabled) : [];
+    const sources = new Set(items.filter(it => it.image).map(it => imgSrc(it.image)));
+    for (const src of wheelImgs.keys()) if (!sources.has(src)) wheelImgs.delete(src);
+    wheelLayer = { bitmap, size, dpr, group: g, empty: !items.length };
     if (!items.length) {
       ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
       ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--surface-2");
@@ -1264,7 +1354,7 @@ nav#tabbar{
       ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--muted");
       ctx.font = "15px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText("暂无选项", cx, cy);
-      return;
+      return rotateWheel(g);
     }
     const palette = PALETTES[state.settings.palette] || PALETTES.vivid;
     // 权重决定扇区大小（更公平地体现权重）
@@ -1275,8 +1365,7 @@ nav#tabbar{
       const sweep = (weights[i] / totalW) * Math.PI * 2;
       const isPickedOut = state.settings.noRepeat && it.picked;
       const ls = localA, le = localA + sweep;                 // 本地角度区间
-      const ss = ls + wheelAngle, se = le + wheelAngle;        // 屏幕角度区间
-      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, ss, se); ctx.closePath();
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, ls, le); ctx.closePath();
       let color = palette[i % palette.length];
       if (isPickedOut) color = "#555a66";
       const img = (!isPickedOut && it.image) ? wheelImg(it.image) : null;
@@ -1284,7 +1373,7 @@ nav#tabbar{
       if (img) {
         // 照片铺满整个扇形：旋转到转盘坐标系后画进外接正方形，再用本地角度的扇形裁剪
         ctx.save();
-        ctx.translate(cx, cy); ctx.rotate(wheelAngle);
+        ctx.translate(cx, cy);
         ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, ls, le); ctx.closePath(); ctx.clip();
         drawSectorPhoto(ctx, img, it.crop || DEFAULT_CROP, R);
         ctx.restore();
@@ -1296,7 +1385,7 @@ nav#tabbar{
       ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 2; ctx.stroke();
       // 文字（沿半径方向，靠近边缘）
       ctx.save();
-      ctx.translate(cx, cy); ctx.rotate(ss + sweep / 2);
+      ctx.translate(cx, cy); ctx.rotate(ls + sweep / 2);
       ctx.textAlign = "right"; ctx.textBaseline = "middle";
       ctx.fillStyle = "#fff";
       ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = 5;
@@ -1306,6 +1395,7 @@ nav#tabbar{
       ctx.restore();
       localA += sweep;
     });
+    rotateWheel(g);
   }
 
   function spinWheel() {
@@ -1345,7 +1435,7 @@ nav#tabbar{
       const p = Math.min(1, (now - t0) / duration);
       const ease = 1 - Math.pow(1 - p, 4); // easeOutQuart 缓停
       wheelAngle = from + (finalAngle - from) * ease;
-      drawWheel(g);
+      rotateWheel(g);
       // 经过扇区边界时的咔哒声 + 轻震
       const sliceIdx = Math.floor((wheelAngle / (Math.PI * 2)) * enabled.length);
       if (sliceIdx !== lastTickSlice) { lastTickSlice = sliceIdx; if (p < 0.92) { tickSound(); vibrate(4); } }
@@ -1382,44 +1472,76 @@ nav#tabbar{
     $("#ballCount").textContent = `${total} 颗球${total > balls.length ? "（抽样显示 300 颗）" : ""} · 下拉红色拉杆抽取`;
     $("#ballExit").textContent = "?";
     $("#ballExit").style.background = "";
-    paintBalls(0, 0);
+    setupBalls(machine);
+    paintBalls();
   }
-  function paintBalls(progress, t) {
-    const ctx = $("#ballTank").getContext("2d"), { balls } = machine;
+  const { setupBalls, stepBalls } = YuanPhysics;
+
+  function paintBalls() {
+    const ctx = $("#ballTank").getContext("2d"), { bodies, r, out } = machine;
     ctx.clearRect(0, 0, 480, 480);
-    const radius = Math.min(40, 180 / Math.sqrt(balls.length || 1));
-    const shake = Math.sin(Math.PI * t);
-    balls.forEach((number, i) => {
-      const phase = i * 2.399963, angle = phase + progress * 6.283 * (2 + i % 3);
-      const rest = Math.sqrt((i + .5) / balls.length);
-      const distance = (230 - radius) * (rest + shake * (.5 + .48 * Math.sin(phase + progress * 23) - rest));
-      const x = 240 + distance * Math.cos(angle), y = 240 + distance * Math.sin(angle);
-      ctx.fillStyle = DEFAULT_COLORS[number % DEFAULT_COLORS.length];
-      ctx.beginPath(); ctx.arc(x, y, radius, 0, 2 * Math.PI); ctx.fill();
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = `bold ${r * .85}px sans-serif`;
+    function paint(a) {
+      const x = 240 + a.x, y = 220 + a.y;
+      ctx.fillStyle = DEFAULT_COLORS[a.number % DEFAULT_COLORS.length];
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#ffffff80";
-      ctx.beginPath(); ctx.arc(x - radius * .35, y - radius * .45, radius * .18, 0, 2 * Math.PI); ctx.fill();
-      if (radius >= 19) {
-        ctx.fillStyle = "#162139"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.font = `bold ${radius * .85}px sans-serif`; ctx.fillText(number + 1, x, y, radius * 1.7);
+      ctx.beginPath(); ctx.arc(x - r * .35, y - r * .45, r * .18, 0, Math.PI * 2); ctx.fill();
+      if (r >= 16) {
+        ctx.fillStyle = "#162139"; ctx.fillText(a.number + 1, x, y, r * 1.7);
       }
-    });
+    }
+    for (const a of bodies) if (a !== out) paint(a);
+    if (out && !machine.released) paint(out);
   }
   function ballDraw() {
-    const g = getGroup(currentGroupId);
-    if (!g || !machine.pool.length) return;
-    const target = weightedPick(machine.pool), number = g.items.indexOf(target);
+    const g = getGroup(currentGroupId), m = machine;
+    if (!g || !m || !m.pool.length || spinning) return;
+    // 先用完整奖池抽取，物理模拟和 300 颗显示上限不影响概率。
+    const target = weightedPick(m.pool), number = g.items.indexOf(target);
+    const matches = m.bodies.filter(a => a.number === number);
+    const chosen = matches[Math.floor(Math.random() * matches.length)] || m.bodies[0];
+    chosen.number = number; // 大池等距抽样可能没有命中目标，用一颗样本代表它。
+    for (const a of m.bodies) {
+      a.vx = (Math.random() - .5) * 1150;
+      a.vy = -500 - Math.random() * 600;
+    }
     spinning = true; updateSpinAvailability(g); vibrate(15);
-    const exit = $("#ballExit"), lever = $("#ballLever");
-    let tick = 0;
-    animateDraw(2250, (progress, t) => {
+    const exit = $("#ballExit"), lever = $("#ballLever"), tank = $("#ballTank");
+    const duration = state.settings.slowStop ? 2250 : 1450;
+    let last = 0, tick = 0, remainder = 0, sx, sy, fall;
+    animateDraw(duration, (progress, t) => {
       lever.style.transform = `scaleY(${1 - .6 * Math.sin(Math.PI * Math.min(1, t * 4))})`;
-      paintBalls(progress, t);
-      if (Math.floor(progress * 15) > tick) { tick = Math.floor(progress * 15); tickSound(); }
-      if (t > .76) {
-        exit.textContent = number + 1;
-        exit.style.background = DEFAULT_COLORS[number % DEFAULT_COLORS.length];
-        exit.style.transform = `translateY(${-90 * ((1 - t) / .24) ** 2}px)`;
+      // 固定物理步长；掉帧或从后台恢复时限制追帧次数。
+      remainder += Math.min(.05, (t - last) * duration / 1000); last = t;
+      while (remainder >= 1 / 120) {
+        stepBalls(m, 1 / 120, clampNum((.68 - t) / .22, 0, 1));
+        remainder -= 1 / 120;
       }
+      if (Math.floor(progress * 15) > tick) { tick = Math.floor(progress * 15); tickSound(); }
+      if (t >= .59) {
+        if (!m.out) { m.out = chosen; sx = chosen.x; sy = chosen.y; }
+        const u = Math.min(1, (t - .59) / .18);
+        chosen.x = sx * (1 - u) ** 2;
+        chosen.y = sy + (212 - m.r - sy) * u * u;
+      }
+      if (t >= .77) {
+        if (!m.released) {
+          m.released = true;
+          const box = tank.getBoundingClientRect(), slot = exit.getBoundingClientRect();
+          fall = slot.top + slot.height / 2 - (box.top + box.height * (432 - m.r) / 480);
+          exit.textContent = number + 1;
+          exit.style.background = DEFAULT_COLORS[number % DEFAULT_COLORS.length];
+          tickSound();
+        }
+        const u = (t - .77) / .23;
+        // 自由落体接两次能量递减的抛物线回弹。
+        const arc = v => 4 * v * (1 - v);
+        const lift = u < .48 ? 1 - (u / .48) ** 2 : u < .8 ? .26 * arc((u - .48) / .32) : .07 * arc((u - .8) / .2);
+        exit.style.transform = `translateY(${-fall * lift}px)`;
+      }
+      paintBalls();
     }, () => {
       exit.style.transform = lever.style.transform = "";
       finishDraw(g, target);
@@ -1582,7 +1704,7 @@ nav#tabbar{
     if (editingItemId) {
       const it = g.items.find((x) => x.id === editingItemId);
       if (!it) { $("#itemEditorOverlay").classList.add("hidden"); return; }
-      if (imageKey(it.image) && it.image !== image) { imageStore.remove(it.image); it.crop = { ...DEFAULT_CROP }; } // 换图后裁剪作废
+      if (it.image !== image) it.crop = { ...DEFAULT_CROP }; // 副本可共用图片；无引用的旧图由启动时 pruneImages 统一回收
       Object.assign(it, { text, weight, image, enabled: $("#itemEnabled").checked });
     } else {
       g.items.push({ id: uid(), text, weight, image, enabled: $("#itemEnabled").checked, picked: false, crop: { ...DEFAULT_CROP } });
@@ -1809,15 +1931,177 @@ nav#tabbar{
     if (sameDay(d, y)) return "昨天";
     return `${d.getMonth() + 1}月${d.getDate()}日`;
   }
+  /* ---- 分类管理：独立窗口，不影响首页点按及长按 ---- */
+  function bindGroupManager() {
+    const overlay = $("#manageOverlay"), list = $("#manageList"), selected = new Set();
+    let drag = null;
+    function updateSelection() {
+      $("#manageAll").textContent = selected.size === state.groups.length ? "取消全选" : "全选";
+      $("#manageDelete").disabled = !selected.size;
+      $("#manageDelete").textContent = selected.size ? `删除已选（${selected.size}）` : "删除已选";
+    }
+    function render() {
+      list.innerHTML = state.groups.map((g, i) => `
+        <div class="manage-row" data-index="${i}" style="--group-color:${esc(g.color)}">
+          <label><input type="checkbox" ${selected.has(g.id) ? "checked" : ""}>
+            <span><strong>${esc(g.name)}</strong><small>${g.items.length} 个选项</small></span>
+          </label>
+          <button data-duplicate aria-label="复制分类 ${esc(g.name)}">复制</button>
+          <button class="sort-grip" aria-label="移动 ${esc(g.name)}，可用上下方向键排序">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+        </div>`).join("");
+      updateSelection();
+    }
+    function commit(groups) {
+      const old = state.groups;
+      state.groups = groups;
+      if (!storage.save()) { state.groups = old; render(); return false; }
+      for (const id of selected) if (!getGroup(id)) selected.delete(id);
+      render(); renderHome();
+      return true;
+    }
+    $("#manageGroupsBtn").addEventListener("click", () => {
+      cancelDrag(); selected.clear(); render(); overlay.classList.remove("hidden"); list.scrollTop = 0;
+    });
+    $("#manageDone").addEventListener("click", () => { cancelDrag(); overlay.classList.add("hidden"); });
+    list.addEventListener("change", e => {
+      if (!e.target.matches('input[type="checkbox"]')) return;
+      const id = state.groups[+e.target.closest(".manage-row").dataset.index].id;
+      if (e.target.checked) selected.add(id); else selected.delete(id);
+      updateSelection();
+    });
+    $("#manageAll").addEventListener("click", () => {
+      if (selected.size === state.groups.length) selected.clear();
+      else state.groups.forEach(g => selected.add(g.id));
+      render();
+    });
+    $("#manageDelete").addEventListener("click", () => {
+      if (!selected.size || drag) return;
+      const keep = state.groups.filter(g => !selected.has(g.id));
+      if (!keep.length) { toast("至少保留一个分类"); return; }
+      const count = selected.size;
+      if (confirm(`删除已选的 ${count} 个分类及其全部选项？历史记录保留，此操作不可恢复。`) && commit(keep)) toast(`已删除 ${count} 个分类`);
+    });
+    list.addEventListener("click", e => {
+      if (drag || !e.target.closest("[data-duplicate]")) return;
+      if (state.groups.length >= LIMITS.groups) { toast(`最多 ${LIMITS.groups} 个分类`); return; }
+      const index = +e.target.closest(".manage-row").dataset.index, g = state.groups[index];
+      const names = new Set(state.groups.map(group => group.name));
+      let name, n = 1;
+      do {
+        const suffix = n === 1 ? " · 副本" : ` · 副本${n}`;
+        name = g.name.slice(0, 20 - suffix.length).replace(/[\uD800-\uDBFF]$/, "") + suffix;
+        n++;
+      } while (names.has(name));
+      const copy = { ...g, id: uid(), name, items: g.items.map(it => ({
+        ...it, id: uid(), picked: false, crop: { ...(it.crop || DEFAULT_CROP) }
+      })) };
+      const next = state.groups.slice(); next.splice(index + 1, 0, copy);
+      if (commit(next)) { list.children[index + 1].scrollIntoView({block:"nearest"}); toast("已复制分类，抽取状态已重置"); }
+    });
+    function reorder(from, to) {
+      if (from === to) return;
+      const next = state.groups.slice();
+      next.splice(to, 0, next.splice(from, 1)[0]);
+      if (commit(next)) list.children[to].querySelector(".sort-grip").focus();
+    }
+    list.addEventListener("keydown", e => {
+      if (drag || !e.target.closest(".sort-grip") || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
+      e.preventDefault();
+      const from = +e.target.closest(".manage-row").dataset.index;
+      reorder(from, clampNum(from + (e.key === "ArrowUp" ? -1 : 1), 0, state.groups.length - 1));
+    });
+    function cancelDrag() {
+      if (!drag) return;
+      cancelAnimationFrame(drag.raf);
+      drag.row.classList.remove("is-dragging");
+      for (const el of list.children) el.style.transform = "";
+      drag = null;
+    }
+    function moveRows() {
+      const d = drag;
+      const offset = d.y - d.start + list.scrollTop - d.scroll;
+      d.to = clampNum(d.from + Math.round(offset / d.step), 0, list.children.length - 1);
+      d.row.style.transform = `translateY(${offset}px)`;
+      if (d.to === d.last) return;
+      d.last = d.to;
+      for (let i = 0; i < list.children.length; i++) {
+        if (i === d.from) continue;
+        const dy = i >= d.to && i < d.from ? d.step : i <= d.to && i > d.from ? -d.step : 0;
+        list.children[i].style.transform = dy ? `translateY(${dy}px)` : "";
+      }
+    }
+    function scrollDrag() {
+      if (!drag || overlay.classList.contains("hidden")) { cancelDrag(); return; }
+      const rect = list.getBoundingClientRect();
+      if (drag.y < rect.top + 26) list.scrollTop -= 7;
+      else if (drag.y > rect.bottom - 26) list.scrollTop = Math.min(list.scrollTop + 7, drag.maxScroll);
+      moveRows();
+      drag.raf = requestAnimationFrame(scrollDrag);
+    }
+    list.addEventListener("pointerdown", e => {
+      const grip = e.target.closest(".sort-grip");
+      if (!grip || drag || e.button !== 0 || list.children.length < 2) return;
+      e.preventDefault();
+      const row = grip.closest(".manage-row"), from = +row.dataset.index;
+      if (e.isTrusted) list.setPointerCapture(e.pointerId);
+      drag = { row, from, to: from, id: e.pointerId, start: e.clientY, y: e.clientY,
+        scroll: list.scrollTop, maxScroll: list.scrollHeight - list.clientHeight,
+        step: list.children[1].offsetTop - list.children[0].offsetTop };
+      row.classList.add("is-dragging");
+    });
+    list.addEventListener("pointermove", e => {
+      if (!drag || drag.id !== e.pointerId) return;
+      drag.y = e.clientY; moveRows();
+      if (!drag.raf) drag.raf = requestAnimationFrame(scrollDrag);
+    });
+    list.addEventListener("pointerup", e => {
+      if (!drag || drag.id !== e.pointerId) return;
+      drag.y = e.clientY; moveRows();
+      const {from, to} = drag; cancelDrag(); reorder(from, to);
+    });
+    for (const event of ["lostpointercapture", "pointercancel"]) list.addEventListener(event, cancelDrag);
+    window.addEventListener("blur", cancelDrag);
+  }
+
+  // 使用抽取时的快照，不依赖当前分类和选项是否仍存在。
+  let historyGroup = null;
+  function renderStats() {
+    const filter = $("#historyFilter"), names = [...new Set(state.history.map(h => h.groupName || ""))];
+    if (!names.includes(historyGroup)) historyGroup = null;
+    filter.innerHTML = '<option value="">全部分类</option>' + names.map((name, i) =>
+      `<option value="${i}">${esc(name || "未命名分类")}</option>`).join("");
+    filter.value = historyGroup === null ? "" : String(names.indexOf(historyGroup));
+    filter.onchange = () => { historyGroup = filter.value === "" ? null : names[+filter.value]; renderHistory(); };
+    const rows = historyGroup === null ? state.history : state.history.filter(h => (h.groupName || "") === historyGroup);
+    $("#historyStats").classList.toggle("hidden", !rows.length);
+    $("#clearHistoryBtn").classList.toggle("hidden", !rows.length);
+    const counts = new Map();
+    for (const h of rows) {
+      const key = JSON.stringify([h.groupName || "", h.text]);
+      if (!counts.has(key)) counts.set(key, { name: h.groupName || "未命名分类", text: h.text, count: 0 });
+      counts.get(key).count++;
+    }
+    $("#statsSummary").innerHTML = `<strong>${rows.length}</strong> 次抽取　<strong>${counts.size}</strong> 种结果 · 实际频率`;
+    $("#statsBars").innerHTML = [...counts.values()].sort((a,b) => b.count - a.count).map((result, i) => {
+      const rate = result.count * 100 / rows.length;
+      const label = historyGroup === null && names.length > 1 ? `${result.name} · ${result.text}` : result.text;
+      return `<div class="stats-line"><span title="${esc(label)}">${esc(label)}</span><b>${result.count} 次 · ${rate.toFixed(1)}%</b></div>
+        <div class="stats-track"><i style="width:${rate}%;background:${DEFAULT_COLORS[i % DEFAULT_COLORS.length]}"></i></div>`;
+    }).join("");
+    return rows;
+  }
   function renderHistory() {
     const wrap = $("#historyList");
     const empty = $("#historyEmpty");
-    if (!state.history.length) { wrap.innerHTML = ""; empty.classList.remove("hidden"); return; }
+    const rows = renderStats();
+    if (!rows.length) { wrap.innerHTML = ""; empty.classList.remove("hidden"); return; }
     empty.classList.add("hidden");
     const itemById = new Map();
     state.groups.forEach((g) => (g.items || []).forEach((it) => itemById.set(it.id, it)));
     let html = "", day = "";
-    state.history.forEach((h) => {
+    rows.forEach((h) => {
       const dl = dayLabel(h.ts);
       if (dl !== day) { day = dl; html += `<div class="history-day">${dl}</div>`; }
       const img = imgSrc(h.image || (itemById.get(h.itemId) || {}).image);
@@ -2162,6 +2446,7 @@ nav#tabbar{
       }
     });
     // 历史
+    bindGroupManager();
     $("#historyList").addEventListener("click", (e) => {
       const c = e.target.closest("[data-copy]");
       if (c) copyText(c.dataset.copy);

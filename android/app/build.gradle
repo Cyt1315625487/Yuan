@@ -4,7 +4,7 @@ plugins {
     id "com.android.application"
 }
 
-// 签名信息放在 android/keystore/（不提交到仓库）；没有签名文件时退回调试签名，方便别人自行编译试用
+// 签名信息放在 android/keystore/（不提交到仓库）；缺失时仅生成未签名包，调试请使用 assembleDebug
 def signProps = new Properties()
 def signPropsFile = rootProject.file("keystore/keystore.properties")
 def hasReleaseKey = signPropsFile.exists()
@@ -20,8 +20,8 @@ android {
         applicationId "io.github.cyt1315625487.chouchoule"
         minSdk 24
         targetSdk 34
-        versionCode 7
-        versionName "1.0.5"
+        versionCode 8
+        versionName "1.0.6"
     }
 
     signingConfigs {
@@ -42,7 +42,7 @@ android {
         }
         release {
             minifyEnabled false
-            signingConfig hasReleaseKey ? signingConfigs.release : signingConfigs.debug
+            if (hasReleaseKey) signingConfig signingConfigs.release
         }
     }
 
@@ -56,8 +56,8 @@ android {
 def webAssetsDir = layout.buildDirectory.dir("generated/webAssets")
 android.sourceSets.main.assets.srcDirs += [webAssetsDir]
 
-tasks.register("copyWebApp", Copy) {
-    from file("../../index.html")
+tasks.register("copyWebApp", Sync) {
+    from("../..") { include "index.html", "web/*.js" }
     into webAssetsDir
 }
 tasks.named("preBuild") { dependsOn "copyWebApp" }
