@@ -5,7 +5,7 @@ const path = require("path");
 
 const html = fs.readFileSync(process.argv[2], "utf8");
 const script = html.slice(html.indexOf("<script>") + 8, html.lastIndexOf("</script>"));
-const instrumented = script.replace(/\}\)\(\);\s*$/, "globalThis.__t = { sanitizeCrop, cropSourceRect, cropBounds, cropFit, CROP_MAX, WHEEL_WIN, FLIP_WIN, sanitizeState, backupData, cssUrl, storage, imageStore, storeInlineImages, restoreFromText, renderGroup, renderHistory, renderItemsList, get state() { return state; }, set state(v) { state = v; }, setCurrent(id) { currentGroupId = id; } };\n})();");
+const instrumented = script.replace(/\}\)\(\);\s*$/, "globalThis.__t = { ballPool, cropMinScale, sanitizeCrop, cropSourceRect, cropBounds, cropFit, CROP_MAX, WHEEL_WIN, FLIP_WIN, sanitizeState, backupData, cssUrl, storage, imageStore, storeInlineImages, restoreFromText, renderGroup, renderHistory, renderItemsList, get state() { return state; }, set state(v) { state = v; }, setCurrent(id) { currentGroupId = id; } };\n})();");
 if (instrumented === script) throw new Error("instrumentation failed");
 
 function makeEl(sel) {
@@ -107,6 +107,12 @@ const check = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond
   const near = (a, b, eps) => Math.abs(a - b) < (eps || 1e-6);
   const W = t.WHEEL_WIN, F = t.FLIP_WIN, D = { scale: 1, ox: 0, oy: 0 };
   // 竖图 900x1200，scale=1：窗口为图片正中央 720x720
+  check("正方形转盘下限 0.6，竖图 0.8，卡片 0.72，极窄图 1", near(t.cropMinScale(500,500,W),.6) && near(t.cropMinScale(900,1200,W),.8) && near(t.cropMinScale(900,1200,F),.72) && near(t.cropMinScale(200,1200,W),1));
+  check("备份保留小于 1 的有效缩放", t.sanitizeCrop({scale:.6}).scale === .6);
+  const balls = t.ballPool({items:[{enabled:true,weight:3},{enabled:true,weight:1},{enabled:false,weight:5}]});
+  check("权重 3:1 对应三颗与一颗，停用项排除", balls.balls.join() === "0,0,0,1");
+  const large = t.ballPool({items:Array.from({length:1000},()=>({enabled:true,weight:10}))});
+  check("万球池只画 300 颗，抽取仍含全部选项", large.total === 10000 && large.balls.length === 300 && large.pool.length === 1000);
   const r1 = t.cropSourceRect(900, 1200, D, W);
   check("竖图 scale=1 取景为正中央的正方形", near(r1.sw, 720) && near(r1.sh, 720) && near(r1.sx, 90) && near(r1.sy, 240), JSON.stringify(r1));
   // scale 变大必须真的放大（取景范围变小）——旧实现里放大倍数越大取景反而越广
@@ -140,13 +146,13 @@ const check = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond
   for (let i = 0; i < 3000; i++) {
     const iw = 60 + Math.floor(Math.random() * 2000), ih = 60 + Math.floor(Math.random() * 2000);
     const win = Math.random() < 0.5 ? W : F;
-    const r = t.cropSourceRect(iw, ih, { scale: 1 + Math.random() * 7.99, ox: (Math.random() * 2 - 1) * 8, oy: (Math.random() * 2 - 1) * 8 }, win);
+    const r = t.cropSourceRect(iw, ih, { scale: 0.12 + Math.random() * 8, ox: (Math.random() * 2 - 1) * 8, oy: (Math.random() * 2 - 1) * 8 }, win);
     if (r.sx < -1e-6 || r.sy < -1e-6 || r.sx + r.sw > iw + 1e-6 || r.sy + r.sh > ih + 1e-6 || !(r.sw > 0) || !(r.sh > 0)) inside = false;
     minS = Math.min(minS, r.sw, r.sh);
   }
   check("3000 组随机尺寸/参数下取景窗口都在图片内", inside, "minSide=" + minS);
   const sc = t.sanitizeCrop({ scale: 99, ox: 99, oy: -99 });
-  check("导入备份时裁剪参数收敛到 1-8", sc.scale === 8 && sc.ox === 8 && sc.oy === -8, JSON.stringify(sc));
+  check("导入备份时裁剪参数限制最大值与偏移", sc.scale === 8 && sc.ox === 8 && sc.oy === -8, JSON.stringify(sc));
   check("缺失的裁剪参数回退默认值", JSON.stringify(t.sanitizeCrop(null)) === JSON.stringify(D) && JSON.stringify(t.sanitizeCrop({ scale: "x" })) === JSON.stringify(D));
 
   console.log(`\n${pass} passed, ${fail} failed`);

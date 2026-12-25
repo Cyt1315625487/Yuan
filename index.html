@@ -213,6 +213,14 @@ nav#tabbar{
 #bigSpinBtn:active{transform:scale(.95)}
 #bigSpinBtn:disabled{opacity:.5;transform:none}
 
+#ballStage{text-align:center;padding-top:12px}
+.machine{position:relative;width:min(65vw,236px);margin:0 auto 10px}
+#ballTank{display:block;width:100%;border-radius:50%;border:4px solid var(--accent-2);background:radial-gradient(circle at 30% 20%,#fff5,transparent 32%),linear-gradient(#91beff22,#91beff44);box-shadow:inset 0 -8px 20px #172b5444,var(--shadow-sm)}
+.machine-base{position:relative;margin:-10% auto 0;width:86%;padding:10px;border-radius:22px 22px 14px 14px;background:linear-gradient(150deg,var(--accent-2),var(--accent));box-shadow:inset 0 -5px #0002,var(--shadow)}
+#ballExit{display:grid;place-items:center;width:48px;height:48px;margin:auto;border-radius:50%;background:#152038;color:white;font-weight:800;box-shadow:inset 0 4px 8px #0006,0 2px 2px #fff6}
+#ballLever{position:absolute;left:94%;bottom:9%;width:46px;height:96px;touch-action:none;background:linear-gradient(#c9d4e8,#687e9c) center bottom/8px 72% no-repeat;transform-origin:50% 100%}
+#ballLever::before{content:"";position:absolute;inset:0 3px auto;height:40px;border-radius:50%;background:radial-gradient(circle at 32% 25%,#fff,#ff8173 20%,#db354c 70%);box-shadow:0 4px 8px #0003}
+#ballLever:disabled{opacity:.65}
 #flipStage{
   display:none;flex-direction:column;align-items:center;gap:18px;padding:26px 0 6px;
 }
@@ -221,7 +229,6 @@ nav#tabbar{
 }
 .flip-inner{
   position:absolute;inset:0;transform-style:preserve-3d;
-  transition:transform .5s cubic-bezier(.2,.7,.3,1.2);
 }
 .flip-face{
   position:absolute;inset:0;border-radius:20px;backface-visibility:hidden;
@@ -491,6 +498,10 @@ nav#tabbar{
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9 8h6M9 12h6"/></svg>
           翻牌
         </button>
+        <button class="mode-btn" data-mode="ball">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="9" r="7"/><path d="M7 15l-2 6h14l-2-6M8 9h2m2 3h2m-1-5h2"/></svg>
+          抽球
+        </button>
       </div>
 
       <div id="wheelWrap">
@@ -514,6 +525,14 @@ nav#tabbar{
       </div>
       <div id="flipHint" class="hint hidden" style="text-align:center">点击卡片可调整配图的显示区域</div>
 
+      <div id="ballStage" class="hidden">
+        <div class="machine">
+          <canvas id="ballTank" width="480" height="480" aria-label="加权球池"></canvas>
+          <div class="machine-base"><span id="ballExit">?</span></div>
+          <button id="ballLever" aria-label="下拉或点击抽球"></button>
+        </div>
+        <div id="ballCount" class="hint"></div>
+      </div>
       <button id="bigSpinBtn">开始抽取</button>
 
       <div class="items-header">
@@ -523,9 +542,6 @@ nav#tabbar{
       <div style="display:flex;gap:8px;margin-bottom:12px">
         <button id="addItemBtn" class="btn ghost" style="flex:1;padding:10px">＋ 添加选项</button>
         <button id="bulkImportBtn" class="btn ghost" style="flex:1;padding:10px">批量导入</button>
-        <button id="editGroupBtn" class="btn ghost" style="padding:10px 14px" aria-label="分类设置">
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" width="18" height="18" style="stroke:currentColor"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5h.1a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1h.2a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.5 1Z"/></svg>
-        </button>
       </div>
       <div id="itemsList"></div>
       <button id="resetPicksBtn" class="btn ghost block" style="margin-top:6px">重置不重复抽取</button>
@@ -582,6 +598,7 @@ nav#tabbar{
         <div class="seg-row" style="padding-bottom:14px">
           <button class="seg" data-def-mode="wheel">转盘</button>
           <button class="seg" data-def-mode="flip">翻牌</button>
+          <button class="seg" data-def-mode="ball">抽球</button>
         </div>
         <div class="switch-row">
           <div><div class="s-label">不重复抽取</div><div class="s-desc">抽过的选项暂时移出奖池，可在分类页重置</div></div>
@@ -733,7 +750,7 @@ nav#tabbar{
     <div class="crop-foot">
       <div class="crop-controls">
         <span>缩放</span>
-        <input type="range" id="cropScale" min="1" max="8" step="0.01" value="1" aria-label="缩放">
+        <input type="range" id="cropScale" min="0.12" max="8" step="any" value="1" aria-label="缩放">
         <span class="crop-zoom" id="cropZoom">1.0×</span>
         <button id="cropReset" class="link-like" style="color:var(--muted);padding:4px 0 4px 6px">重置</button>
       </div>
@@ -837,13 +854,15 @@ nav#tabbar{
     { id: "diagonal", name: "斜纹", css: "repeating-linear-gradient(45deg, rgba(255,255,255,.10) 0 6px, transparent 6px 16px)", size: "auto" },
   ];
 
-  const APP_VERSION = "1.0.4";
+  const APP_VERSION = "1.0.5";
   /* 配图裁剪参数（转盘与翻牌共用一套）
    * scale：放大倍数。1 = 整张图片完整放进裁剪舞台，最大 CROP_MAX
    * ox / oy：固定窗口中心相对图片中心的偏移，以「舞台边长的一半」为单位，与放大倍数无关
    * 实际取景范围由 cropSourceRect() 按窗口宽高比计算，并自动限制在图片以内
    */
-  const CROP_MAX = 8;
+  const CROP_MAX = 8, CROP_MIN_SAFE = 0.12;
+  // 相对旧版 1× 的比例：缩至刚好覆盖窗口，极窄图仍以 1× 为下限。
+  const cropMinScale = (iw, ih, win) => Math.max(win.w / iw, win.h / ih) / cropFit(iw, ih, win);
   const DEFAULT_CROP = { scale: 1, ox: 0, oy: 0 };
   const WHEEL_WIN = { w: 0.6, h: 0.6 };   // 转盘：转盘外接正方形，边长为舞台的 60%
   const FLIP_WIN = { w: 0.54, h: 0.72 };  // 翻牌：卡片，3:4
@@ -851,11 +870,11 @@ nav#tabbar{
   // 图片在舞台上 scale=1 时的显示比例（舞台单位 / 图片像素）：尽量整张放进舞台，同时必须能盖住窗口
   const cropFit = (iw, ih, win) => Math.max(Math.min(1 / iw, 1 / ih), Math.max(win.w / iw, win.h / ih));
   // 偏移量上限：保证图片始终盖满窗口
-  const cropBounds = (iw, ih, scale, win) => { const f = cropFit(iw, ih, win) * scale; return { ox: iw * f - win.w, oy: ih * f - win.h }; };
+  const cropBounds = (iw, ih, scale, win) => { const f = cropFit(iw, ih, win) * scale; return { ox: Math.max(0, iw * f - win.w), oy: Math.max(0, ih * f - win.h) }; };
   // 由裁剪参数求出图片上的取景区域。舞台边长记为 1、中心在 0.5
   function cropSourceRect(iw, ih, crop, win) {
     const c = crop || DEFAULT_CROP;
-    const scale = clampNum(+c.scale || 1, 1, CROP_MAX);
+    const scale = clampNum(+c.scale || 1, cropMinScale(iw, ih, win), CROP_MAX);
     const b = cropBounds(iw, ih, scale, win);
     const ox = clampNum(+c.ox || 0, -b.ox, b.ox), oy = clampNum(+c.oy || 0, -b.oy, b.oy);
     const f = cropFit(iw, ih, win) * scale;          // 舞台单位 / 图片像素
@@ -884,7 +903,7 @@ nav#tabbar{
         accent: DEFAULT_COLORS[0],  // 主题色
         bgColor: "",                // 自定义背景色（空=跟随主题）
         bgPattern: "none",          // 背景纹理
-        mode: "wheel",              // wheel | flip
+        mode: "wheel",              // wheel | flip | ball
         sound: true,
         haptics: true,
         noRepeat: false,            // 不重复抽取（抽过的暂时移出奖池）
@@ -1000,11 +1019,11 @@ nav#tabbar{
   const sanitizeCrop = (c) => {
     if (!c || typeof c !== "object") return { ...DEFAULT_CROP };
     const num = (v, d) => (typeof v === "number" && isFinite(v) ? v : d);
-    return { scale: clampNum(num(c.scale, 1), 1, CROP_MAX), ox: clampNum(num(c.ox, 0), -CROP_MAX, CROP_MAX), oy: clampNum(num(c.oy, 0), -CROP_MAX, CROP_MAX) };
+    return { scale: clampNum(num(c.scale, 1), CROP_MIN_SAFE, CROP_MAX), ox: clampNum(num(c.ox, 0), -CROP_MAX, CROP_MAX), oy: clampNum(num(c.oy, 0), -CROP_MAX, CROP_MAX) };
   };
   const ENUM_RULES = {
     theme: ["system", "light", "dark"], palette: Object.keys(PALETTES), accent: DEFAULT_COLORS,
-    bgPattern: PRESET_BACKGROUNDS.map((p) => p.id), mode: ["wheel", "flip"],
+    bgPattern: PRESET_BACKGROUNDS.map((p) => p.id), mode: ["wheel", "flip", "ball"],
   };
   const BOOL_RULES = ["sound", "haptics", "noRepeat", "slowStop"];
   function sanitizeState(raw) {
@@ -1121,7 +1140,8 @@ nav#tabbar{
   const views = ["home", "group", "history", "number", "settings"];
   let currentGroupId = null;
   function show(view) {
-    if (view !== "group") lastFlipItem = null; // 离开分类页后，翻牌卡片不再对应任何选项
+    if (spinning) return;
+    if (view !== "group") { lastFlipItem = null; $("#flipCard").classList.remove("flipped"); } // 离开分类页后，翻牌卡片不再对应任何选项
     views.forEach((v) => $("#view-" + v).classList.toggle("hidden", v !== view));
     $$("#tabbar .tab").forEach((t) => t.classList.toggle("active", t.dataset.view === view));
     const titles = { home: "缘，妙不可言", group: "", history: "历史记录", settings: "设置与皮肤", number: "随机数" };
@@ -1152,7 +1172,7 @@ nav#tabbar{
         <span class="g-count">${n} 个选项</span>
         <span class="g-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2" fill="#fff"/><circle cx="15" cy="9" r="1.2" fill="#fff"/><circle cx="9" cy="15" r="1.2" fill="#fff"/><circle cx="15" cy="15" r="1.2" fill="#fff"/></svg></span>
         <span class="g-name">${esc(g.name)}</span>
-        <span class="g-meta">${imgCount ? imgCount + " 个已配图 · " : ""}点按开始抽取</span>
+        <span class="g-meta">${imgCount ? imgCount + " 个已配图 · " : ""}点按抽取 · 长按设置</span>
       </button>`;
     }).join("");
   }
@@ -1168,18 +1188,21 @@ nav#tabbar{
     // 模式切换
     $$("#view-group .mode-btn").forEach((b) => b.classList.toggle("active", b.dataset.mode === state.settings.mode));
     const flip = state.settings.mode === "flip";
-    $("#wheelWrap").classList.toggle("hidden", flip);
+    const ball = state.settings.mode === "ball";
+    $("#ballStage").classList.toggle("hidden", !ball);
+    $("#wheelWrap").classList.toggle("hidden", flip || ball);
     $("#flipStage").style.display = flip ? "flex" : "none";
     $("#flipHint").classList.toggle("hidden", !flip);
-    $("#bigSpinBtn").textContent = flip ? "翻 牌" : "开始抽取";
+    $("#bigSpinBtn").textContent = flip ? "翻 牌" : ball ? "抽一颗球" : "开始抽取";
     renderItemsList(g);
-    if (!flip) drawWheel(g);
+    if (state.settings.mode === "wheel") drawWheel(g);
+    if (ball) renderBalls(g);
     updateSpinAvailability(g);
   }
   function updateSpinAvailability(g) {
     const n = availableItems(g).length;
     const btn = $("#bigSpinBtn");
-    btn.disabled = n === 0;
+    btn.disabled = $("#ballLever").disabled = spinning || n === 0;
     if (n === 0) {
       btn.textContent = state.settings.noRepeat ? "已全部抽完 · 去重置" : "请先添加选项";
     }
@@ -1332,6 +1355,77 @@ nav#tabbar{
     requestAnimationFrame(frame);
   }
 
+  function startDraw() {
+    if (spinning) return;
+    if (state.settings.mode === "ball") ballDraw();
+    else if (state.settings.mode === "flip") flipDraw();
+    else spinWheel();
+  }
+
+  // 每份权重占一个编号位置。大池按等距分位取样绘制，开奖始终使用完整池。
+  function ballPool(g) {
+    const pool = availableItems(g), total = pool.reduce((n, it) => n + Math.max(1, it.weight | 0), 0);
+    const numbers = new Map(g.items.map((it, i) => [it, i]));
+    const count = Math.min(total, 300), balls = [];
+    let end = 0;
+    for (const it of pool) {
+      const i = numbers.get(it);
+      end += Math.max(1, it.weight | 0);
+      while (balls.length < count && (balls.length + .5) * total < end * count) balls.push(i);
+    }
+    return { pool, total, balls };
+  }
+  let machine;
+  function renderBalls(g) {
+    machine = ballPool(g);
+    const { total, balls } = machine;
+    $("#ballCount").textContent = `${total} 颗球${total > balls.length ? "（抽样显示 300 颗）" : ""} · 下拉红色拉杆抽取`;
+    $("#ballExit").textContent = "?";
+    $("#ballExit").style.background = "";
+    paintBalls(0, 0);
+  }
+  function paintBalls(progress, t) {
+    const ctx = $("#ballTank").getContext("2d"), { balls } = machine;
+    ctx.clearRect(0, 0, 480, 480);
+    const radius = Math.min(40, 180 / Math.sqrt(balls.length || 1));
+    const shake = Math.sin(Math.PI * t);
+    balls.forEach((number, i) => {
+      const phase = i * 2.399963, angle = phase + progress * 6.283 * (2 + i % 3);
+      const rest = Math.sqrt((i + .5) / balls.length);
+      const distance = (230 - radius) * (rest + shake * (.5 + .48 * Math.sin(phase + progress * 23) - rest));
+      const x = 240 + distance * Math.cos(angle), y = 240 + distance * Math.sin(angle);
+      ctx.fillStyle = DEFAULT_COLORS[number % DEFAULT_COLORS.length];
+      ctx.beginPath(); ctx.arc(x, y, radius, 0, 2 * Math.PI); ctx.fill();
+      ctx.fillStyle = "#ffffff80";
+      ctx.beginPath(); ctx.arc(x - radius * .35, y - radius * .45, radius * .18, 0, 2 * Math.PI); ctx.fill();
+      if (radius >= 19) {
+        ctx.fillStyle = "#162139"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.font = `bold ${radius * .85}px sans-serif`; ctx.fillText(number + 1, x, y, radius * 1.7);
+      }
+    });
+  }
+  function ballDraw() {
+    const g = getGroup(currentGroupId);
+    if (!g || !machine.pool.length) return;
+    const target = weightedPick(machine.pool), number = g.items.indexOf(target);
+    spinning = true; updateSpinAvailability(g); vibrate(15);
+    const exit = $("#ballExit"), lever = $("#ballLever");
+    let tick = 0;
+    animateDraw(2250, (progress, t) => {
+      lever.style.transform = `scaleY(${1 - .6 * Math.sin(Math.PI * Math.min(1, t * 4))})`;
+      paintBalls(progress, t);
+      if (Math.floor(progress * 15) > tick) { tick = Math.floor(progress * 15); tickSound(); }
+      if (t > .76) {
+        exit.textContent = number + 1;
+        exit.style.background = DEFAULT_COLORS[number % DEFAULT_COLORS.length];
+        exit.style.transform = `translateY(${-90 * ((1 - t) / .24) ** 2}px)`;
+      }
+    }, () => {
+      exit.style.transform = lever.style.transform = "";
+      finishDraw(g, target);
+    });
+  }
+
   /* ---- 翻牌模式 ---- */
   // 翻牌正面：照片铺满整张卡片，按裁剪参数平移和缩放（与转盘同一套 crop，窗口换成 3:4 的卡片）
   function applyFlipImg(img, crop) {
@@ -1340,10 +1434,10 @@ nav#tabbar{
     const bw = box.clientWidth, bh = box.clientHeight;
     if (!bw || !bh) return;
     const r = cropSourceRect(iw, ih, crop, FLIP_WIN);
-    const k = bw / FLIP_WIN.w; // 舞台单位 → 像素
-    img.style.width = (iw * r.f * k).toFixed(2) + "px";
-    img.style.height = (ih * r.f * k).toFixed(2) + "px";
-    img.style.transform = `translate(${((r.icx - iw * r.f / 2) * k).toFixed(2)}px, ${((r.icy - ih * r.f / 2) * k).toFixed(2)}px)`;
+    const k = bw / r.sw, ky = bh / r.sh; // 以取景左上角而非舞台左上角定位
+    img.style.width = (iw * k).toFixed(2) + "px";
+    img.style.height = (ih * ky).toFixed(2) + "px";
+    img.style.transform = `translate(${(-r.sx * k).toFixed(2)}px, ${(-r.sy * ky).toFixed(2)}px)`;
   }
   function flipDraw() {
     const g = getGroup(currentGroupId);
@@ -1352,33 +1446,44 @@ nav#tabbar{
     if (!pool.length) return;
     spinning = true;
     $("#bigSpinBtn").disabled = true;
-    const card = $("#flipCard");
-    card && card.classList.remove("flipped");
+    const target = weightedPick(pool), inner = $(".flip-inner");
+    const img = $("#flipFrontImg"), src = imgSrc(target.image);
+    card.classList.remove("flipped");
+    $("#flipFrontText").textContent = "?";
+    img.classList.add("hidden");
+    img.onload = null;
+    if (src) img.src = src;
+    else img.removeAttribute("src");
     vibrate(15);
-    // 快速洗牌抖动动画
-    card.animate(
-      [{ transform: "rotate(0deg)" }, { transform: "rotate(-6deg) scale(1.04)" }, { transform: "rotate(6deg) scale(1.04)" }, { transform: "rotate(0deg)" }],
-      { duration: 700, iterations: 2 }
-    );
-    let ticks = 0;
-    const shuffle = setInterval(() => { tickSound(); ticks++; }, 110);
-    setTimeout(() => {
-      clearInterval(shuffle);
-      const target = weightedPick(pool);
-      lastFlipItem = target;
-      $("#flipFrontText").textContent = target.text;
-      const img = $("#flipFrontImg");
-      const src = imgSrc(target.image);
-      if (src) {
-        img.classList.remove("hidden");
-        const crop = target.crop || DEFAULT_CROP;
-        const apply = () => applyFlipImg(img, crop);
-        img.onload = apply;
-        if (img.src !== src) img.src = src; else apply();
-      } else { img.classList.add("hidden"); img.removeAttribute("src"); img.style.cssText = ""; }
+    let halfTurn = 0, revealed = false;
+    animateDraw(2600, (progress) => {
+      const angle = progress * 1980;
+      inner.style.transform = `rotateY(${angle}deg)`;
+      if (Math.floor(angle / 180) !== halfTurn) { halfTurn = Math.floor(angle / 180); tickSound(); }
+      // 最后一圈背面朝前时再换内容，避免提前看到结果。
+      if (!revealed && angle >= 1740) {
+        revealed = true;
+        lastFlipItem = target;
+        $("#flipFrontText").textContent = target.text;
+        if (src) {
+          img.onload = () => { applyFlipImg(img, target.crop); img.classList.remove("hidden"); };
+          if (img.complete && img.naturalWidth) img.onload();
+        }
+      }
+    }, () => {
       card.classList.add("flipped");
-      setTimeout(() => finishDraw(g, target), 550);
-    }, 1500);
+      inner.style.transform = "";
+      finishDraw(g, target);
+    });
+  }
+  function animateDraw(duration, paint, done) {
+    const start = performance.now(), ms = state.settings.slowStop ? duration : 1450;
+    function frame(now) {
+      const t = clampNum((now - start) / ms, 0, 1);
+      paint(1 - (1 - t) ** 2, t);
+      if (t < 1) requestAnimationFrame(frame); else done();
+    }
+    requestAnimationFrame(frame);
   }
   let card = null;
   let lastFlipItem = null; // 翻牌最近翻出的选项：点卡片可调整它的配图
@@ -1426,7 +1531,7 @@ nav#tabbar{
       wrap.innerHTML = `<div class="empty" style="padding:34px 20px"><p>还没有选项，点击下方「添加选项」开始吧</p></div>`;
       return;
     }
-    wrap.innerHTML = g.items.map((it) => {
+    wrap.innerHTML = g.items.map((it, i) => {
       const img = imgSrc(it.image);
       return `
       <div class="item-row ${state.settings.noRepeat && it.picked ? "picked" : ""}" style="${state.settings.noRepeat && it.picked ? "opacity:.45" : ""}">
@@ -1435,7 +1540,7 @@ nav#tabbar{
         </div>
         <div style="flex:1;min-width:0">
           <div class="i-name">${esc(it.text)}</div>
-          <div class="i-sub">${it.enabled ? "参与抽取" : "已停用"}</div>
+          <div class="i-sub">${state.settings.mode === "ball" ? `<b style="color:${DEFAULT_COLORS[i % DEFAULT_COLORS.length]}">${i + 1} 号球</b> · ` : ""}${!it.enabled ? "已停用" : state.settings.noRepeat && it.picked ? "已抽中" : "参与抽取"}</div>
         </div>
         ${it.weight > 1 ? `<span class="weight-badge">权重 ×${it.weight}</span>` : ""}
         <button class="mini-btn" data-edit-item="${esc(it.id)}" aria-label="编辑">
@@ -1539,7 +1644,12 @@ nav#tabbar{
     if (!found) cropWedge = { ls: 0, le: Math.PI * 2 / Math.max(1, enabled.length) };
     syncCropControls();
     const im = new Image();
-    im.onload = () => { if (cropItem !== it) return; cropImg = im; renderCropCanvas(); };
+    im.onload = () => { if (cropItem !== it) return; cropImg = im;
+      const min = cropMinScale(im.width, im.height, cropWin);
+      $("#cropScale").min = min;
+      const v = cropStageView();
+      setCropPlacement(crop.scale, v.icx, v.icy, v);
+     };
     im.onerror = () => { toast("配图加载失败"); closeCropEditor(); };
     im.src = imgSrc(it.image);
     $("#cropOverlay").classList.remove("hidden");
@@ -1560,7 +1670,7 @@ nav#tabbar{
   }
   // 把图片在舞台上的摆放写回裁剪参数，并限制在始终能盖满窗口的范围内
   function setCropPlacement(scale, icx, icy, v) {
-    crop.scale = clampNum(scale, 1, CROP_MAX);
+    crop.scale = clampNum(scale, cropMinScale(cropImg.width, cropImg.height, cropWin), CROP_MAX);
     const b = cropBounds(cropImg.width, cropImg.height, crop.scale, cropWin);
     crop.ox = clampNum((v.W / 2 - icx) * 2 / v.S, -b.ox, b.ox);
     crop.oy = clampNum((v.H / 2 - icy) * 2 / v.S, -b.oy, b.oy);
@@ -1575,8 +1685,8 @@ nav#tabbar{
     if (!isDouble) return;
     const v = cropStageView();
     if (crop.scale > 1.05) { cropAnimateTo({ scale: 1, icx: v.W / 2, icy: v.H / 2 }); return; }
-    const k = 2.5, sx = tap.x, sy = tap.y; // tap.x / tap.y 已是画布内坐标
-    cropAnimateTo({ scale: k, icx: sx - k * (sx - v.icx), icy: sy - k * (sy - v.icy) });
+    const k = 2.5 / crop.scale, sx = tap.x, sy = tap.y; // tap.x / tap.y 已是画布内坐标
+    cropAnimateTo({ scale: 2.5, icx: sx - k * (sx - v.icx), icy: sy - k * (sy - v.icy) });
   }
   function cropAnimateTo(target) {
     const v = cropStageView(), from = { scale: crop.scale, icx: v.icx, icy: v.icy }, t0 = performance.now();
@@ -1657,7 +1767,8 @@ nav#tabbar{
   function openGroupEditor(groupId) {
     editingGroupId = groupId || null;
     const g = groupId ? getGroup(groupId) : null;
-    $("#groupEditorTitle").textContent = g ? "编辑分类" : "新建分类";
+    $("#groupEditorTitle").textContent = g ? "分类设置" : "新建分类";
+    $("#deleteGroupBtn").classList.toggle("hidden", !g);
     $("#groupName").value = g ? g.name : "";
     renderColorDots(g ? g.color : DEFAULT_COLORS[state.groups.length % DEFAULT_COLORS.length]);
     $("#groupEditorOverlay").classList.remove("hidden");
@@ -1814,20 +1925,69 @@ nav#tabbar{
     $$("#tabbar .tab").forEach((t) => t.addEventListener("click", () => show(t.dataset.view)));
     $("#backBtn").addEventListener("click", () => show("home"));
     // 首页
-    $("#cardsGrid").addEventListener("click", (e) => {
+    const grid = $("#cardsGrid");
+    let hold, suppressed;
+    function cancelHold() { if (hold) clearTimeout(hold.timer); hold = null; }
+    grid.addEventListener("contextmenu", e => e.preventDefault());
+    grid.addEventListener("pointerdown", e => {
+      cancelHold(); suppressed = null;
+      const c = e.target.closest("[data-open]");
+      if (!c || e.button !== 0 || e.isPrimary === false) return;
+      if (c.hasPointerCapture && e.isTrusted) c.setPointerCapture(e.pointerId);
+      hold = { x: e.clientX, y: e.clientY, id: e.pointerId, c, timer: setTimeout(() => {
+        cancelHold(); suppressed = c;
+        vibrate(20); openGroupEditor(c.dataset.open);
+      }, 550) };
+    });
+    grid.addEventListener("pointermove", e => {
+      if (hold && hold.id === e.pointerId && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) {
+        suppressed = hold.c; cancelHold();
+      }
+    });
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) grid.addEventListener(type, cancelHold);
+    window.addEventListener("blur", cancelHold);
+    grid.addEventListener("keydown", e => {
+      const c = e.target.closest("[data-open]");
+      suppressed = null;
+      if (c && (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) {
+        e.preventDefault(); openGroupEditor(c.dataset.open);
+      }
+    });
+    grid.addEventListener("click", (e) => {
+      if (suppressed && suppressed === e.target.closest("[data-open]")) { suppressed = null; return; }
       const c = e.target.closest("[data-open]");
       if (c) { currentGroupId = c.dataset.open; show("group"); }
     });
-    $("#newGroupBtn").addEventListener("click", () => openGroupEditor(null));
+    $("#newGroupBtn").addEventListener("click", () => { if (!spinning) openGroupEditor(null); });
     $("#homeEmptyNew").addEventListener("click", () => openGroupEditor(null));
+    // 动画进行中冻结抽取池，防止切换模式、编辑或重复触发。
+    $("#view-group").addEventListener("click", e => {
+      if (spinning) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
     // 分组页
     $$("#view-group .mode-btn").forEach((b) => b.addEventListener("click", () => {
       state.settings.mode = b.dataset.mode; storage.save(); renderGroup();
     }));
-    $("#bigSpinBtn").addEventListener("click", () => { state.settings.mode === "flip" ? flipDraw() : spinWheel(); });
+    $("#bigSpinBtn").addEventListener("click", startDraw);
+    const lever = $("#ballLever");
+    let pull = null;
+    lever.addEventListener("pointerdown", e => {
+      if (spinning || lever.disabled || e.button !== 0 || pull) return;
+      pull = { y: e.clientY, id: e.pointerId };
+      if (e.isTrusted) lever.setPointerCapture(e.pointerId);
+    });
+    lever.addEventListener("pointermove", e => {
+      if (pull && pull.id === e.pointerId) lever.style.transform = `scaleY(${1 - clampNum(e.clientY - pull.y, 0, 60) / 90})`;
+    });
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) lever.addEventListener(type, e => {
+      if (!pull || pull.id !== e.pointerId) return;
+      const dragged = e.clientY - pull.y > 12;
+      pull = null; lever.style.transform = "";
+      if (type === "pointerup" && dragged) startDraw();
+    });
+    lever.addEventListener("click", startDraw);
     $("#addItemBtn").addEventListener("click", () => openItemEditor(null));
     $("#bulkImportBtn").addEventListener("click", openBulkImport);
-    $("#editGroupBtn").addEventListener("click", () => openGroupEditor(currentGroupId));
     $("#resetPicksBtn").addEventListener("click", () => {
       const g = getGroup(currentGroupId);
       g.items.forEach((i) => (i.picked = false));
@@ -1856,7 +2016,7 @@ nav#tabbar{
     });
     $("#resultAgain").addEventListener("click", () => {
       $("#resultOverlay").classList.add("hidden");
-      state.settings.mode === "flip" ? flipDraw() : spinWheel();
+      startDraw();
     });
     // 选项编辑
     $("#itemSave").addEventListener("click", saveItem);
@@ -1923,7 +2083,7 @@ nav#tabbar{
     // 滑块：以窗口中心为基准缩放，窗口里的内容原地放大
     $("#cropScale").addEventListener("input", (e) => {
       if (!cropImg) return;
-      const v = cropStageView(), s = clampNum(parseFloat(e.target.value) || 1, 1, CROP_MAX), k = s / crop.scale;
+      const v = cropStageView(), s = clampNum(parseFloat(e.target.value) || 1, cropMinScale(cropImg.width, cropImg.height, cropWin), CROP_MAX), k = s / crop.scale;
       setCropPlacement(s, v.W / 2 - k * (v.W / 2 - v.icx), v.H / 2 - k * (v.H / 2 - v.icy), v);
     });
     // 裁剪手势：单指拖动移动图片；双指张合缩放，以两指中点为基准，手指下的内容始终跟手；窗口固定不动
@@ -1962,7 +2122,7 @@ nav#tabbar{
         const v = cropStageView();
         if (cropGes.kind === "pinch" && cropPtrs.size >= 2) {
           const [a, b] = firstTwo();
-          const scale = clampNum(cropGes.scale * dist(a, b) / cropGes.dist, 1, CROP_MAX);
+          const scale = clampNum(cropGes.scale * dist(a, b) / cropGes.dist, cropMinScale(cropImg.width, cropImg.height, cropWin), CROP_MAX);
           const k = scale / cropGes.scale, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
           setCropPlacement(scale, mx - k * (cropGes.mx - cropGes.icx), my - k * (cropGes.my - cropGes.icy), v);
         } else if (cropGes.kind === "pan") {
@@ -1990,7 +2150,7 @@ nav#tabbar{
       if (d) renderColorDots(d.dataset.color);
     });
     $("#deleteGroupBtn").addEventListener("click", () => {
-      const g = getGroup(editingGroupId || currentGroupId);
+      const g = getGroup(editingGroupId);
       if (!g) return;
       if (state.groups.length <= 1) { toast("至少保留一个分类"); return; }
       if (confirm(`删除分类「${g.name}」及其全部选项？此操作不可恢复。`)) {
@@ -2081,6 +2241,8 @@ nav#tabbar{
   window.__cclSaved = (ok) => toast(ok ? "备份文件已导出" : "已取消导出");
   // 安卓返回键：先关闭最上层弹层，再从分类页回首页，都没有可返回的页面时交给系统退出
   window.__cclBack = () => {
+    if (spinning) return true;
+    if (cropItem) { closeCropEditor(); return true; }
     const open = $$(".overlay").find((o) => !o.classList.contains("hidden"));
     if (open) { open.classList.add("hidden"); return true; }
     if (!$("#view-group").classList.contains("hidden")) { show("home"); return true; }

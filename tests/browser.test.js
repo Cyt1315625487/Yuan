@@ -1,4 +1,4 @@
-// 1.0.4 浏览器端验证：双指缩放基准点、拖动、滑块、双击、翻牌裁剪入口、数字框样式、截图目检
+// 1.0.5 浏览器端验证：裁剪手势、分类长按、翻牌、抽球、数字框与备份
 const { spawn } = require("child_process");
 const fs = require("fs");
 const http = require("http");
@@ -17,18 +17,21 @@ const mkState = (items) => ({ groups: [{ id: "g", name: "测试", color: "#ff8a5
 const item = (id, text, image, extra) => Object.assign({ id, text, image, weight: 1, enabled: true, picked: false, crop: { scale: 1, ox: 0, oy: 0 } }, extra || {});
 (async () => {
   await new Promise((r) => server.listen(PORT, "127.0.0.1", r));
-  const profile = path.join(__dirname, "profile104");
-  fs.rmSync(profile, { recursive: true, force: true });
-  const edge = spawn(EDGE, ["--headless=new", "--remote-debugging-port=" + DBG, "--user-data-dir=" + profile, "--no-first-run", "--disable-gpu", "--window-size=420,860", "about:blank"], { stdio: "ignore" });
+  const profile = fs.mkdtempSync(path.join(require('os').tmpdir(), 'yuan-edge-'));
+  const edge = spawn(EDGE, ["--headless=new", "--remote-debugging-port=" + DBG, "--user-data-dir=" + profile, "--no-first-run", "--disable-gpu", "--window-size=420,860", "about:blank"], { stdio: ['ignore','ignore','inherit'] });
+  const exited = new Promise(resolve => edge.once('exit', resolve));
+  let closeBrowser;
   let pass = 0, fail = 0; const errors = [];
   const check = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? "PASS " : "FAIL ") + name + (cond || extra === undefined ? "" : "\n     " + JSON.stringify(extra))); };
   try {
     let ws;
     for (let i = 0; i < 40 && !ws; i++) { try { const t = await (await fetch(`http://127.0.0.1:${DBG}/json/new?about:blank`, { method: "PUT" })).json(); ws = new WebSocket(t.webSocketDebuggerUrl); } catch (e) { await sleep(250); } }
+    if (!ws) throw new Error('Edge 调试端口未就绪，请检查浏览器能否启动');
     await new Promise((r) => ws.addEventListener("open", r));
     let id = 0; const pending = new Map();
     ws.addEventListener("message", (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); } if (d.method === "Runtime.exceptionThrown") errors.push((d.params.exceptionDetails.exception || {}).description); if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error") errors.push(d.params.args.map((a) => a.value).join(" ")); });
     const cdp = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+    closeBrowser = () => cdp('Browser.close');
     const ev = async (expr) => { const r = await cdp("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception.description); return r.result.result.value; };
     const shot = async (name) => { const r = await cdp("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(path.join(OUT, name + ".png"), Buffer.from(r.result.data, "base64")); };
     await cdp("Runtime.enable"); await cdp("Page.enable");
@@ -67,7 +70,10 @@ const item = (id, text, image, extra) => Object.assign({ id, text, image, weight
     const corner = await ev(`(() => { const c = document.querySelector('#cropCanvas'); const d = c.getContext('2d').getImageData(2,2,1,1).data; return [d[0],d[1],d[2]]; })()`);
     check("舞台背景为黑色（同视频）", corner[0] === 0 && corner[1] === 0 && corner[2] === 0, corner);
     await click("#cropReset"); await sleep(250);
+    await ev(`cropScale.value = '0'; cropScale.dispatchEvent(new Event('input'))`);
+    check("竖图可缩至转盘宽度", near(await slider(), .8));
     await click("#cropSave"); await sleep(400);
+    check("保存后保留 0.8 倍缩放", near((await savedCrop()).scale, .8));
     const pDef = await sample(30, 0.3);
     check("复位后扇区显示图片中部（不再是对准的面部）", !yellow(pDef), pDef);
     await shot("02-wheel-default");
@@ -138,7 +144,9 @@ const item = (id, text, image, extra) => Object.assign({ id, text, image, weight
     await openGroup();
     await click("#view-group .mode-btn[data-mode=flip]"); await sleep(300);
     check("翻牌模式显示操作提示", !(await ev(`document.querySelector('#flipHint').classList.contains('hidden')`)) && (await ev(`getComputedStyle(document.querySelector('#flipHint')).display`)) !== "none");
-    await click("#bigSpinBtn"); await sleep(2500);
+    await click("#bigSpinBtn"); await sleep(350);
+    check("翻牌绕 Y 轴旋转且未提前显示结果", await ev(`document.querySelector('.flip-inner').style.transform.includes('rotateY') && flipFrontText.textContent === '?'`));
+    await sleep(2650);
     check("翻牌后弹出结果", !(await ev(`document.querySelector('#resultOverlay').classList.contains('hidden')`)));
     await shot("04-result-flip");
     await click("#resultClose"); await sleep(200);
@@ -187,20 +195,54 @@ const item = (id, text, image, extra) => Object.assign({ id, text, image, weight
     await openGroup(); await shot("11-wheel-light");
     await clickSector(); await sleep(500); await shot("12-crop-light"); await click("#cropCancel");
     await tab("settings"); await click("[data-theme-opt=dark]"); await sleep(300); await tab("home"); await shot("13-home-dark");
-    check("关于卡片显示版本号", (await ev(`document.querySelector('#appVersion').textContent`)) === "版本 1.0.4", await ev(`document.querySelector('#appVersion').textContent`));
+    check("关于卡片显示版本号", (await ev(`document.querySelector('#appVersion').textContent`)) === "版本 1.0.5", await ev(`document.querySelector('#appVersion').textContent`));
     check("首页分类卡片带彩色图标", (await ev(`document.querySelectorAll('.group-card .g-icon').length`)) === 1);
     check("底部标签有胶囊高亮", (await ev(`document.querySelectorAll('#tabbar .tab .ic').length`)) === 4);
 
-    // ---------- I. 导入备份时裁剪参数收敛到 1-8 ----------
+    const pointer = (sel, type, y) => ev(`document.querySelector('${sel}').dispatchEvent(new PointerEvent('${type}',{bubbles:true,isPrimary:true,pointerId:1,clientY:${y}}))`);
+    await click('#newGroupBtn');
+    check('新建分类不显示删除入口', await ev(`deleteGroupBtn.classList.contains('hidden')`));
+    await click('#groupCancel');
+    await pointer('[data-open]', 'pointerdown', 20); await pointer('[data-open]', 'pointermove', 45); await sleep(650);
+    check('拖动取消长按', await ev(`groupEditorOverlay.classList.contains('hidden')`));
+    await pointer('[data-open]', 'pointerup', 45);
+    await pointer('[data-open]', 'pointerdown', 20); await sleep(650); await pointer('[data-open]', 'pointerup', 20); await click('[data-open]');
+    check('长按打开设置且不进入分类', await ev(`groupEditorTitle.textContent==='分类设置' && !groupEditorOverlay.classList.contains('hidden') && !deleteGroupBtn.classList.contains('hidden') && document.querySelector('#view-group').classList.contains('hidden')`));
+    await ev(`groupName.value='午餐'`); await click('#colorDots button'); await click('#groupSave');
+    await pointer('[data-open]', 'pointerdown', 20); await pointer('[data-open]', 'pointerup', 20); await openGroup();
+    check('短按进入改名后的分类', await ev(`headerTitle.textContent==='午餐'`));
+    const data = mkState([item('a','甲','',{weight:3}),item('b','乙','',{weight:2})]);
+    data.settings.noRepeat = true;
+    await load(data); await openGroup(); await click('[data-mode=ball]'); await shot('14-ball');
+    check('权重按球数展示', await ev(`ballCount.textContent.startsWith('5 颗球')`));
+    await pointer('#ballLever','pointerdown',20); await pointer('#ballLever','pointermove',65); await pointer('#ballLever','pointerup',65);
+    await click('[data-mode=flip]'); await click('#bigSpinBtn'); await sleep(2700);
+    check('拉杆只抽一次且锁定模式', await ev(`!resultOverlay.classList.contains('hidden') && JSON.parse(localStorage.chouchoule_v1).history.length===1 && JSON.parse(localStorage.chouchoule_v1).settings.mode==='ball'`));
+    await click('#resultAgain'); await sleep(2700);
+    check('再抽不重复且空池禁用拉杆', await ev(`new Set(JSON.parse(localStorage.chouchoule_v1).history.map(i=>i.itemId)).size===2 && ballLever.disabled && bigSpinBtn.disabled`));
+    await click('#resultClose'); await click('#resetPicksBtn');
+    check('重置恢复全部小球', await ev(`!ballLever.disabled && ballCount.textContent.startsWith('5 颗球')`));
+    // ---------- I. 导入备份时限制裁剪参数 ----------
     const evil = JSON.stringify({ groups: [{ name: "x", color: "#ff8a5c", items: [{ text: "a", image: PHOTO, crop: { scale: 99, ox: 5, oy: -99 } }] }], settings: {} });
     await ev(`(() => { const dt = new DataTransfer(); dt.items.add(new File([${JSON.stringify(evil)}], "b.json", { type: "application/json" })); const fi = document.querySelector('#importFileInput'); fi.files = dt.files; fi.dispatchEvent(new Event('change')); return 1; })()`);
     await sleep(1200);
     const ic = JSON.parse(await ev(`localStorage.getItem('chouchoule_v1')`)).groups[0].items[0].crop;
-    check("导入备份时裁剪参数被收敛到 1-8", ic.scale === 8 && ic.ox === 5 && ic.oy === -8, ic);
+    check("导入备份时限制缩放上限和偏移", ic.scale === 8 && ic.ox === 5 && ic.oy === -8, ic);
 
     check("全程无脚本报错", errors.length === 0, errors.join(" | "));
     console.log(`\n${pass} passed, ${fail} failed`); console.log("screenshots:", OUT);
   } catch (e) { console.error("ERROR", e); fail++; }
-  finally { edge.kill(); server.close(); }
+  finally {
+    server.close();
+    if (closeBrowser && edge.exitCode === null) {
+      closeBrowser().catch(() => {});
+      await Promise.race([exited, sleep(3000)]);
+    }
+    if (edge.exitCode === null) edge.kill();
+    if (path.dirname(profile) === path.resolve(require('os').tmpdir()) && /^yuan-edge-[a-z0-9]{6}$/i.test(path.basename(profile))) {
+      try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); }
+      catch (err) { console.warn('临时配置仍被占用，请稍后清理：', profile, err.code); }
+    }
+  }
   process.exit(fail ? 1 : 0);
 })();
